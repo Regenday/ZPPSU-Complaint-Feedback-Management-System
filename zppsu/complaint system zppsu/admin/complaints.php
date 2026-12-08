@@ -4,33 +4,125 @@ require_once '../db.php';
 require_once '../auth.php';
 require_once '../complaint_category_helper.php';
 require_once '../complaint_assignment_helper.php';
+require_once '../department_helper.php';
 require_once '../notification_helper.php';
 require_login('admin');
 
 $complaintMessage = '';
 $complaintMessageType = 'success';
 
-autoAssignPendingComplaints($db, (int)$_SESSION['user_id']);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_valid_csrf();
+}
+
+$forwardingMode = getComplaintForwardingMode($db);
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['forward_complaint'])) {
+    $id = filter_input(INPUT_POST, 'complaint_id', FILTER_VALIDATE_INT);
+    $departmentId = filter_input(INPUT_POST, 'department_id', FILTER_VALIDATE_INT);
+    if (!$id || !$departmentId) {
+        $complaintMessage = 'Choose a valid complaint and department to forward.';
+        $complaintMessageType = 'error';
+    } else {
+        mysqli_begin_transaction($db);
+        try {
+            $department = mysqli_prepare($db, 'SELECT department_name FROM departments WHERE id = ? LIMIT 1');
+            if (!$department) throw new RuntimeException('Unable to verify the selected department.');
+            mysqli_stmt_bind_param($department, 'i', $departmentId);
+            mysqli_stmt_execute($department);
+            $departmentRow = mysqli_fetch_assoc(mysqli_stmt_get_result($department));
+            mysqli_stmt_close($department);
+            if (!$departmentRow) throw new RuntimeException('The selected department no longer exists.');
+
+            $complaint = mysqli_prepare(
+                $db,
+                "SELECT user_id, reference_number FROM complaints
+                 WHERE id = ? AND status = 'Pending' LIMIT 1 FOR UPDATE"
+            );
+            if (!$complaint) throw new RuntimeException('Unable to verify the complaint.');
+            mysqli_stmt_bind_param($complaint, 'i', $id);
+            mysqli_stmt_execute($complaint);
+            $complaintRow = mysqli_fetch_assoc(mysqli_stmt_get_result($complaint));
+            mysqli_stmt_close($complaint);
+            if (!$complaintRow) throw new RuntimeException('This complaint has already been forwarded or no longer exists.');
+
+            $update = mysqli_prepare(
+                $db,
+                "UPDATE complaints SET department_id = ?, status = 'Under Review'
+                 WHERE id = ? AND status = 'Pending'"
+            );
+            if (!$update) throw new RuntimeException('Unable to prepare complaint forwarding.');
+            mysqli_stmt_bind_param($update, 'ii', $departmentId, $id);
+            if (!mysqli_stmt_execute($update) || mysqli_stmt_affected_rows($update) !== 1) {
+                throw new RuntimeException('Unable to forward this complaint.');
+            }
+            mysqli_stmt_close($update);
+
+            $history = mysqli_prepare(
+                $db,
+                "INSERT INTO complaint_updates
+                 (complaint_id, user_id, old_status, new_status, remarks)
+                 VALUES (?, ?, 'Pending', 'Under Review', 'Forwarded to department by admin')"
+            );
+            if (!$history) throw new RuntimeException('Unable to prepare complaint forwarding history.');
+            mysqli_stmt_bind_param($history, 'ii', $id, $_SESSION['user_id']);
+            if (!mysqli_stmt_execute($history)) throw new RuntimeException('Unable to record complaint forwarding.');
+            mysqli_stmt_close($history);
+
+            mysqli_commit($db);
+            notifyRole(
+                $db,
+                'department',
+                'Complaint assigned',
+                'Complaint ' . $complaintRow['reference_number'] . ' was forwarded to your department and requires review.',
+                'Forwarded Complaint',
+                $departmentId
+            );
+            $complaintMessage = 'Complaint forwarded to ' . $departmentRow['department_name'] . '.';
+        } catch (Throwable $error) {
+            mysqli_rollback($db);
+            $complaintMessage = $error->getMessage();
+            $complaintMessageType = 'error';
+        }
+    }
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_complaint_status'])) {
     $id = (int)($_POST['complaint_id'] ?? 0);
     $status = $_POST['status'] ?? '';
     $allowed = ['Under Review', 'In Progress', 'Resolved', 'Rejected'];
     if ($id > 0 && in_array($status, $allowed, true)) {
-        $current = mysqli_fetch_assoc(mysqli_query($db, "SELECT status FROM complaints WHERE id = " . $id . " LIMIT 1"));
+        $find = mysqli_prepare($db, 'SELECT status FROM complaints WHERE id = ? LIMIT 1');
+        mysqli_stmt_bind_param($find, 'i', $id);
+        mysqli_stmt_execute($find);
+        $current = mysqli_fetch_assoc(mysqli_stmt_get_result($find));
+        mysqli_stmt_close($find);
         $oldStatus = $current['status'] ?? '';
-        $statement = mysqli_prepare($db, "UPDATE complaints SET status = ? WHERE id = ?");
-        mysqli_stmt_bind_param($statement, "si", $status, $id);
-        mysqli_stmt_execute($statement);
-        mysqli_stmt_close($statement);
-        if ($oldStatus !== $status) {
-            $history = mysqli_prepare($db, "INSERT INTO complaint_updates (complaint_id, user_id, old_status, new_status, remarks) VALUES (?, ?, ?, ?, 'Status updated by admin')");
-            mysqli_stmt_bind_param($history, "iiss", $id, $_SESSION['user_id'], $oldStatus, $status);
-            mysqli_stmt_execute($history);
-            mysqli_stmt_close($history);
+        if ($oldStatus === 'Pending') {
+            $complaintMessage = 'Forward the complaint to a department before updating its status.';
+            $complaintMessageType = 'error';
+        } else {
+            $statement = mysqli_prepare($db, "UPDATE complaints SET status = ? WHERE id = ?");
+            mysqli_stmt_bind_param($statement, "si", $status, $id);
+            if (!mysqli_stmt_execute($statement)) {
+                $complaintMessage = 'Unable to update the complaint status.';
+                $complaintMessageType = 'error';
+            } else {
+                if ($oldStatus !== $status) {
+                    $history = mysqli_prepare($db, "INSERT INTO complaint_updates (complaint_id, user_id, old_status, new_status, remarks) VALUES (?, ?, ?, ?, 'Status updated by admin')");
+                    mysqli_stmt_bind_param($history, "iiss", $id, $_SESSION['user_id'], $oldStatus, $status);
+                    mysqli_stmt_execute($history);
+                    mysqli_stmt_close($history);
+                }
+                $complaintMessage = 'Complaint status updated successfully.';
+            }
+            mysqli_stmt_close($statement);
         }
-        $complaintMessage = 'Complaint status updated successfully.';
     }
+}
+
+if ($forwardingMode === 'automatic') {
+    autoAssignPendingComplaints($db, (int)$_SESSION['user_id']);
 }
 
 $totalComplaints = (int)mysqli_fetch_row(mysqli_query($db, "SELECT COUNT(*) FROM complaints"))[0];
@@ -45,6 +137,7 @@ $result = mysqli_query($db, "SELECT c.*, u.full_name, u.username, d.department_n
     LEFT JOIN departments d ON d.id = c.department_id
     ORDER BY c.submitted_at DESC");
 while ($row = mysqli_fetch_assoc($result)) $complaints[] = $row;
+$departments = getDepartmentOptions($db);
 $categoryRows = getComplaintCategories($db);
 $categories = array_map(function ($category) {
     return $category['category_name'];
@@ -68,6 +161,9 @@ function h($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'
         .status-form{display:flex;gap:8px}.status-form select,.status-form button{height:42px;border-radius:7px;font-size:13px}
 
         .status-form select{border:1px solid #dce4ec;padding:0 8px}.status-form button{border:0;background:#173b60;color:#fff;padding:0 10px;cursor:pointer}
+        .complaint-action-message{margin-top:10px;padding:9px 12px;border-radius:7px;font-size:12px;font-weight:700}
+        .complaint-action-message.success{background:#edf7f1;color:#287a59}.complaint-action-message.error{background:#fff0ef;color:#a63e3e}
+        .forward-complaint-form select{min-width:145px}.forward-complaint-form button{background:#287a59}
         .complaint-row{cursor:pointer}.complaint-row:hover{background:#f8fafc}.status-form{cursor:default}
         .complaint-detail-modal-backdrop{position:fixed;inset:0;background:rgba(8,24,43,.58);display:none;align-items:center;justify-content:center;padding:20px;z-index:1000}.complaint-detail-modal-backdrop.show{display:flex}
         .complaint-detail-modal{width:min(920px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 24px 70px rgba(8,24,43,.28);padding:26px;color:#18324f}
@@ -113,7 +209,9 @@ function h($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'
 <main class="admin-main">
 <header class="topbar"><div class="topbar-left"><button class="mobile-menu" id="mobileMenu">☰</button><div><span class="top-eyebrow">ADMINISTRATION</span><strong>Complaints</strong></div></div></header>
 <div class="admin-actions">
-    <div><h1>Complaints</h1><p>Review and update student complaints.</p></div>
+    <div><h1>Complaints</h1><p>Review and update student complaints.</p>
+        <?php if ($complaintMessage !== ''): ?><div class="complaint-action-message <?php echo h($complaintMessageType); ?>" role="status"><?php echo h($complaintMessage); ?></div><?php endif; ?>
+    </div>
     <div><a class="manage-options-button" href="categories.php">Manage categories</a> <a class="manage-options-button" href="departments.php">Manage departments</a></div>
 </div>
 <section class="stats-grid" style="margin:0 36px 18px">
@@ -195,9 +293,25 @@ function h($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'
         <td><?php echo !empty($c['is_anonymous']) ? 'Anonymous' : h($c['full_name'] ?? 'Unknown user'); ?></td>
         <td><?php echo h($c['department_name'] ?: 'Unassigned'); ?></td>
         <td><?php echo date('M j, Y', strtotime($c['submitted_at'])); ?></td>
-        <td><form class="status-form" method="post"><input type="hidden" name="complaint_id" value="<?php echo (int)$c['id']; ?>">
-            <select name="status"><?php foreach (['Under Review','In Progress','Resolved','Rejected'] as $option): ?><option <?php echo $c['status'] === $option ? 'selected' : ''; ?>><?php echo h($option); ?></option><?php endforeach; ?></select>
-            <button type="submit" name="update_complaint_status">Update status</button></form>
+        <td>
+            <?php if ($c['status'] === 'Pending'): ?>
+            <form class="status-form forward-complaint-form" method="post">
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="complaint_id" value="<?php echo (int)$c['id']; ?>">
+                <select name="department_id" aria-label="Select department to forward to" required>
+                    <option value="">Select department</option>
+                    <?php foreach ($departments as $department): ?><option value="<?php echo (int)$department['id']; ?>"><?php echo h($department['department_name']); ?></option><?php endforeach; ?>
+                </select>
+                <button type="submit" name="forward_complaint">Forward</button>
+            </form>
+            <?php else: ?>
+            <form class="status-form" method="post">
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="complaint_id" value="<?php echo (int)$c['id']; ?>">
+                <select name="status" aria-label="Update complaint status"><?php foreach (['Under Review','In Progress','Resolved','Rejected'] as $option): ?><option <?php echo $c['status'] === $option ? 'selected' : ''; ?>><?php echo h($option); ?></option><?php endforeach; ?></select>
+                <button type="submit" name="update_complaint_status">Update status</button>
+            </form>
+            <?php endif; ?>
         </td>
         <td><button class="complaint-view-button" type="button" aria-label="View complaint <?php echo h($c['reference_number']); ?>">View complaint</button></td>
     </tr>

@@ -410,7 +410,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <option value="<?= htmlspecialchars($program['program_name'], ENT_QUOTES, 'UTF-8') ?>"
                                 data-years="<?= (int)$program['year_count'] ?>"
                                 <?= ($_POST['course'] ?? '') === $program['program_name'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($program['program_name'], ENT_QUOTES, 'UTF-8') ?>
+                                <?= htmlspecialchars($program['program_name'] . ' - ' . $program['college_name'], ENT_QUOTES, 'UTF-8') ?>
                             </option>
                         <?php endforeach; ?>
                     </select>

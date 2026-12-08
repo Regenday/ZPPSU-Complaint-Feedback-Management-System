@@ -3,6 +3,8 @@ session_start();
 require_once '../db.php';
 require_once '../auth.php';
 require_once '../complaint_category_helper.php';
+require_once '../department_helper.php';
+require_once '../complaint_assignment_helper.php';
 require_once 'complaint_attachment_helper.php';
 require_once '../notification_helper.php';
 
@@ -15,6 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $category = trim($_POST['category'] ?? '');
 $departmentId = filter_input(INPUT_POST, 'department_id', FILTER_VALIDATE_INT);
+$forwardingMode = getComplaintForwardingMode($db);
 $subject = trim($_POST['subject'] ?? '');
 $description = trim($_POST['details'] ?? '');
 $categoryCheck = mysqli_prepare($db, 'SELECT id FROM complaint_categories WHERE category_name = ? LIMIT 1');
@@ -48,6 +51,7 @@ if (!$departmentExists) {
 }
 
 $reference = 'ZP-' . date('Y') . '-' . strtoupper(substr(bin2hex(random_bytes(5)), 0, 6));
+$initialStatus = $forwardingMode === 'automatic' ? 'Under Review' : 'Pending';
 mysqli_begin_transaction($db);
 $submissionFailed = false;
 try {
@@ -55,32 +59,34 @@ try {
         $db,
         "INSERT INTO complaints
          (reference_number, user_id, subject, category, description, department_id, status)
-         VALUES (?, ?, ?, ?, ?, ?, 'Under Review')"
+         VALUES (?, ?, ?, ?, ?, ?, ?)"
     );
     if (!$stmt) {
         throw new RuntimeException('Unable to prepare complaint submission.');
     }
-    mysqli_stmt_bind_param($stmt, 'sisssi', $reference, $_SESSION['user_id'], $subject, $category, $description, $departmentId);
+    mysqli_stmt_bind_param($stmt, 'sisssis', $reference, $_SESSION['user_id'], $subject, $category, $description, $departmentId, $initialStatus);
     if (!mysqli_stmt_execute($stmt)) {
         throw new RuntimeException('Unable to save complaint.');
     }
     $complaintId = (int)mysqli_insert_id($db);
     mysqli_stmt_close($stmt);
 
-    $history = mysqli_prepare(
-        $db,
-        "INSERT INTO complaint_updates
-         (complaint_id, user_id, old_status, new_status, remarks)
-         VALUES (?, ?, 'Pending', 'Under Review', 'Automatically assigned to the selected department')"
-    );
-    if (!$history) {
-        throw new RuntimeException('Unable to record complaint assignment.');
+    if ($forwardingMode === 'automatic') {
+        $history = mysqli_prepare(
+            $db,
+            "INSERT INTO complaint_updates
+             (complaint_id, user_id, old_status, new_status, remarks)
+             VALUES (?, ?, 'Pending', 'Under Review', 'Automatically assigned to the selected department')"
+        );
+        if (!$history) {
+            throw new RuntimeException('Unable to record complaint assignment.');
+        }
+        mysqli_stmt_bind_param($history, 'ii', $complaintId, $_SESSION['user_id']);
+        if (!mysqli_stmt_execute($history)) {
+            throw new RuntimeException('Unable to record complaint assignment.');
+        }
+        mysqli_stmt_close($history);
     }
-    mysqli_stmt_bind_param($history, 'ii', $complaintId, $_SESSION['user_id']);
-    if (!mysqli_stmt_execute($history)) {
-        throw new RuntimeException('Unable to record complaint assignment.');
-    }
-    mysqli_stmt_close($history);
     mysqli_commit($db);
 } catch (Throwable $error) {
     mysqli_rollback($db);
@@ -92,16 +98,28 @@ if ($submissionFailed) {
     $_SESSION['complaint_error'] = 'The complaint could not be saved. Please try again.';
 } else {
     $attachmentErrors = saveComplaintAttachments($db, $complaintId, $_FILES['attachments'] ?? ['name' => []], __DIR__ . '/../uploads/complaints');
-    $_SESSION['complaint_success'] = "Complaint submitted and assigned for review. Reference: {$reference}";
+    $_SESSION['complaint_success'] = $forwardingMode === 'automatic'
+        ? "Complaint submitted and assigned for review. Reference: {$reference}"
+        : "Complaint submitted and is waiting for admin forwarding. Reference: {$reference}";
     notifyRole(
         $db,
-        'department',
-        'Complaint assigned',
-        'Complaint ' . $reference . ' was automatically assigned to your department and requires review.',
-        'Forwarded Complaint',
-        (int)$departmentId
+        'admin',
+        $forwardingMode === 'automatic' ? 'New complaint submitted' : 'Complaint awaiting forwarding',
+        $forwardingMode === 'automatic'
+            ? "A new {$category} concern was submitted: {$reference}."
+            : "Complaint {$reference} needs to be forwarded to a department.",
+        $forwardingMode === 'automatic' ? 'New Complaint' : 'Pending Complaint'
     );
-    notifyRole($db, 'admin', 'New complaint submitted', "A new {$category} concern was submitted: {$reference}.", 'New Complaint');
+    if ($forwardingMode === 'automatic') {
+        notifyRole(
+            $db,
+            'department',
+            'Complaint assigned',
+            'Complaint ' . $reference . ' was automatically assigned to your department and requires review.',
+            'Forwarded Complaint',
+            (int)$departmentId
+        );
+    }
     if ($attachmentErrors) {
         $_SESSION['complaint_error'] = implode(' ', $attachmentErrors);
     }

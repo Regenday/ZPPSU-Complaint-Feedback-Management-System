@@ -3,6 +3,7 @@ session_start();
 require_once '../db.php';
 require_once '../auth.php';
 require_once '../complaint_category_helper.php';
+require_once '../department_helper.php';
 require_once 'complaint_attachment_helper.php';
 
 require_login('student');

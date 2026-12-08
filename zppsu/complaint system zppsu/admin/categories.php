@@ -7,10 +7,14 @@ require_login('admin');
 
 $message = '';
 $messageType = 'success';
+$showCategoryForm = false;
+$showCategoryEditId = 0;
 if (isset($_SESSION['category_management_flash'])) {
     $flash = $_SESSION['category_management_flash'];
     $message = $flash['message'];
     $messageType = $flash['type'];
+    $showCategoryForm = !empty($flash['show_add']);
+    $showCategoryEditId = (int)($flash['edit_id'] ?? 0);
     unset($_SESSION['category_management_flash']);
 }
 
@@ -141,7 +145,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $messageType = 'error';
     }
 
-    $_SESSION['category_management_flash'] = ['type' => $messageType, 'message' => $message];
+    $_SESSION['category_management_flash'] = [
+        'type' => $messageType,
+        'message' => $message,
+        'show_add' => $action === 'add' && $messageType === 'error',
+        'edit_id' => $action === 'edit' && $messageType === 'error' ? (int)$categoryId : 0
+    ];
     header('Location: categories.php');
     exit;
 }
@@ -159,8 +168,10 @@ function categoryEscape($value): string
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Complaint Categories | Admin</title>
     <link rel="stylesheet" href="admin.css">
+    <link rel="stylesheet" href="management-actions.css">
     <style>
-        .category-actions{padding:28px 36px}.category-actions h1{font-size:25px;margin:0}.category-actions p{font-size:12px;color:#8493a5}
+        .category-actions{padding:28px 36px;display:flex;justify-content:space-between;align-items:center;gap:16px}.category-actions h1{font-size:25px;margin:0}.category-actions p{font-size:12px;color:#8493a5}
+        .category-toggle-button{height:40px;border:0;border-radius:8px;background:#173b60;color:#fff;padding:0 15px;font-size:11px;font-weight:700;cursor:pointer}
         .category-card{margin:0 36px 22px;background:#fff;border:1px solid #e6ebf1;border-radius:12px;overflow:hidden}
         .category-card-head{padding:19px 22px;border-bottom:1px solid #edf0f4}.category-card-head h2{font-size:14px;margin:0 0 5px}.category-card-head p{font-size:11px;color:#8493a5;margin:0}
         .category-card-body{padding:20px 22px}.category-add-form{display:grid;grid-template-columns:minmax(200px,1fr) auto;gap:10px;align-items:end}
@@ -169,9 +180,9 @@ function categoryEscape($value): string
         .category-button.danger{background:#fff;border:1px solid #e4bcbc;color:#a63e3e}
         .category-message{margin:0 36px 16px;padding:11px 14px;border-radius:8px;font-size:12px}.category-message.success{background:#eef9f3;color:#287a59}.category-message.error{background:#fff0ef;color:#a93226}
         .category-table{width:100%;border-collapse:collapse}.category-table th,.category-table td{padding:12px 14px;text-align:left;border-bottom:1px solid #edf0f4;font-size:11px}.category-table th{color:#8493a5;background:#f8fafc;font-size:9px;letter-spacing:.7px}.category-table td{color:#526983}
-        .category-edit-form,.category-delete-form{display:inline-flex;align-items:center;gap:7px}.category-edit-form input{height:36px;width:min(290px,32vw);border:1px solid #dce4ec;border-radius:7px;padding:0 9px;color:#29415d;font:inherit}
+        .category-edit-form input{width:min(230px,32vw)}
         .category-usage{color:#8493a5}
-        @media(max-width:700px){.category-actions{padding:23px 18px}.category-card,.category-message{margin-left:18px;margin-right:18px}.category-add-form{grid-template-columns:1fr}.category-card-body{padding:16px}.category-edit-form{flex-wrap:wrap}.category-edit-form input{width:100%}}
+        @media(max-width:700px){.category-actions{padding:23px 18px;align-items:flex-start;flex-direction:column}.category-card,.category-message{margin-left:18px;margin-right:18px}.category-add-form{grid-template-columns:1fr}.category-card-body{padding:16px}.category-edit-form{flex-wrap:wrap}.category-edit-form input{width:100%}}
     </style>
 </head>
 <body class="admin-page">
@@ -197,9 +208,8 @@ function categoryEscape($value): string
     </aside>
     <main class="admin-main">
         <header class="topbar"><div class="topbar-left"><button class="mobile-menu" id="mobileMenu" type="button" aria-label="Open navigation">☰</button><div><span class="top-eyebrow">ADMINISTRATION</span><strong>Complaint Categories</strong></div></header>
-        <div class="category-actions"><h1>Complaint Categories</h1><p>Add, rename, or remove categories without damaging existing complaint records.</p></div>
-        <?php if ($message !== ''): ?><div class="category-message <?php echo categoryEscape($messageType); ?>" role="status"><?php echo categoryEscape($message); ?></div><?php endif; ?>
-        <section class="category-card">
+        <div class="category-actions"><div><h1>Complaint Categories</h1><p>Add, rename, or remove categories without damaging existing complaint records.</p></div><button class="category-toggle-button" type="button" data-toggle-target="addCategoryPanel" data-open-label="Close form" data-close-label="+ Add category" aria-controls="addCategoryPanel" aria-expanded="<?php echo $showCategoryForm ? 'true' : 'false'; ?>"><?php echo $showCategoryForm ? 'Close form' : '+ Add category'; ?></button></div>
+        <section class="category-card" id="addCategoryPanel" <?php echo $showCategoryForm ? '' : 'hidden'; ?>>
             <div class="category-card-head"><h2>Add category</h2><p>New categories are immediately available in student complaint forms.</p></div>
             <div class="category-card-body">
                 <form class="category-add-form" method="post">
@@ -213,7 +223,7 @@ function categoryEscape($value): string
         <section class="category-card">
             <div class="category-card-head"><h2>Category list</h2><p>Renaming a category also updates its existing complaint records.</p></div>
             <?php if ($categories): ?>
-                <div class="table-scroll"><table class="category-table"><thead><tr><th>CATEGORY</th><th>RECORDS</th><th>EDIT</th><th>DELETE</th></tr></thead><tbody>
+                <div class="table-scroll"><table class="category-table"><thead><tr><th>CATEGORY</th><th>RECORDS</th><th>ACTIONS</th></tr></thead><tbody>
                     <?php foreach ($categories as $category): ?>
                         <?php
                         $usage = mysqli_prepare($db, 'SELECT COUNT(*) FROM complaints WHERE category = ?');
@@ -226,20 +236,22 @@ function categoryEscape($value): string
                             <td><strong><?php echo categoryEscape($category['category_name']); ?></strong></td>
                             <td class="category-usage"><?php echo number_format($usageCount); ?> complaint(s)</td>
                             <td>
-                                <form class="category-edit-form" method="post">
+                                <div class="management-action-buttons">
+                                    <button class="management-action-button" type="button" data-edit-target="editCategory<?php echo (int)$category['id']; ?>" <?php echo $showCategoryEditId === (int)$category['id'] ? 'hidden' : ''; ?>>Edit</button>
+                                    <form method="post" data-confirmation-title="Delete category?" data-confirmation-message="This permanently deletes the complaint category. Categories used by complaints cannot be deleted." data-confirmation-label="Delete">
+                                        <?php echo csrf_field(); ?>
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="category_id" value="<?php echo (int)$category['id']; ?>">
+                                        <button class="management-action-button danger" type="submit" <?php echo $usageCount > 0 ? 'disabled title="This category is used by existing complaints"' : ''; ?>>Delete</button>
+                                    </form>
+                                </div>
+                                <form id="editCategory<?php echo (int)$category['id']; ?>" class="management-entity-form category-edit-form" method="post" role="dialog" aria-modal="false" aria-labelledby="editCategoryTitle<?php echo (int)$category['id']; ?>" <?php echo $showCategoryEditId === (int)$category['id'] ? '' : 'hidden'; ?>>
+                                    <div class="management-edit-toast-heading"><strong id="editCategoryTitle<?php echo (int)$category['id']; ?>">Edit complaint category</strong><span>Update the category name. Existing complaints will be retained.</span></div>
                                     <?php echo csrf_field(); ?>
                                     <input type="hidden" name="action" value="edit">
                                     <input type="hidden" name="category_id" value="<?php echo (int)$category['id']; ?>">
-                                    <input name="category_name" value="<?php echo categoryEscape($category['category_name']); ?>" maxlength="100" aria-label="New name for <?php echo categoryEscape($category['category_name']); ?>" required>
-                                    <button class="category-button" type="submit">Save</button>
-                                </form>
-                            </td>
-                            <td>
-                                <form class="category-delete-form" method="post" onsubmit="return confirm('Delete this unused category? Categories used by complaints cannot be deleted.');">
-                                    <?php echo csrf_field(); ?>
-                                    <input type="hidden" name="action" value="delete">
-                                    <input type="hidden" name="category_id" value="<?php echo (int)$category['id']; ?>">
-                                    <button class="category-button danger" type="submit" <?php echo $usageCount > 0 ? 'disabled title="This category is used by existing complaints"' : ''; ?>>Delete</button>
+                                    <label class="management-edit-field">Category name<input name="category_name" value="<?php echo categoryEscape($category['category_name']); ?>" maxlength="100" aria-label="New name for <?php echo categoryEscape($category['category_name']); ?>" required></label>
+                                    <div class="management-edit-actions"><button class="management-action-button" type="button" data-edit-cancel>Cancel</button><button class="management-action-button" type="submit">Save changes</button></div>
                                 </form>
                             </td>
                         </tr>
@@ -251,6 +263,8 @@ function categoryEscape($value): string
         </section>
     </main>
 </div>
+<?php if ($message !== ''): ?><div class="management-result-toast <?php echo categoryEscape($messageType); ?>" role="status"><?php echo categoryEscape($message); ?></div><?php endif; ?>
+<?php require __DIR__ . '/management_confirmation.php'; ?>
 <script src="admin.js"></script>
 </body>
 </html>

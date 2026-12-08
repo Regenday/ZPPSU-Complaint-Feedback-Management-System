@@ -2,13 +2,12 @@
 session_start();
 require_once '../db.php';
 require_once '../auth.php';
+require_once '../department_helper.php';
 require_login('admin');
 
 $message = '';
 $error = '';
-$departments = [];
-$departmentResult = mysqli_query($db, "SELECT id, department_name FROM departments ORDER BY department_name");
-while ($row = mysqli_fetch_assoc($departmentResult)) $departments[] = $row;
+$departments = getDepartmentOptions($db);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $userId = (int)($_POST['user_id'] ?? 0);
@@ -25,14 +24,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($role === 'department' && $departmentId <= 0) {
                 $error = 'Select a department for this account.';
             } else {
-            $statement = mysqli_prepare($db, "UPDATE users SET full_name = ?, username = ?, role = ?, department_id = ? WHERE id = ?");
-            mysqli_stmt_bind_param($statement, "sssii", $fullName, $username, $role, $departmentId, $userId);
-            if (mysqli_stmt_execute($statement)) {
-                $message = 'User updated successfully.';
-            } else {
-                $error = 'Unable to update user. The username may already exist.';
-            }
-            mysqli_stmt_close($statement);
+                $statement = mysqli_prepare($db, "UPDATE users SET full_name = ?, username = ?, role = ?, department_id = ? WHERE id = ?");
+                mysqli_stmt_bind_param($statement, "sssii", $fullName, $username, $role, $departmentId, $userId);
+                if (mysqli_stmt_execute($statement)) {
+                    $message = 'User updated successfully.';
+                } else {
+                    $error = 'Unable to update user. The username may already exist.';
+                }
+                mysqli_stmt_close($statement);
             }
         }
     } elseif (isset($_POST['create_department_user'])) {

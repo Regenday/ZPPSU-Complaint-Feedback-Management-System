@@ -106,6 +106,11 @@
         document.getElementById('departmentChatCategory').textContent = row.dataset.category || '';
         document.getElementById('departmentChatDate').textContent = row.dataset.date || '';
         document.getElementById('departmentChatStatus').textContent = row.dataset.status || '';
+        document.getElementById('departmentStatusComplaintId').value = row.dataset.id || '';
+        document.getElementById('departmentNewStatus').value = ['Under Review', 'In Progress', 'Resolved', 'Rejected'].includes(row.dataset.status)
+            ? row.dataset.status
+            : 'Under Review';
+        document.querySelector('.department-status-form [name="remarks"]').value = '';
         document.getElementById('departmentChatDescription').textContent = row.dataset.description || 'No description provided.';
         document.getElementById('departmentChatText').value = '';
         document.getElementById('departmentChatStatusMessage').textContent = '';

@@ -72,6 +72,8 @@ if ($row = mysqli_fetch_assoc(mysqli_stmt_get_result($dept))) $departmentName = 
 mysqli_stmt_close($dept);
 
 function dh($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'); }
+$flash = $_SESSION['department_flash'] ?? null;
+unset($_SESSION['department_flash']);
 $departmentPendingCount = (int)mysqli_fetch_row(mysqli_query($db, "SELECT COUNT(*) FROM complaints WHERE department_id = {$departmentId} AND status = 'Under Review'"))[0];
 $departmentOpenCount = (int)mysqli_fetch_row(mysqli_query($db, "SELECT COUNT(*) FROM complaints WHERE department_id = {$departmentId} AND status NOT IN ('Resolved','Rejected','Pending')"))[0];
 ?>
@@ -82,7 +84,7 @@ $departmentOpenCount = (int)mysqli_fetch_row(mysqli_query($db, "SELECT COUNT(*) 
 <div class="sidebar-overlay" id="sidebarOverlay"></div>
 <aside class="dept-sidebar" id="deptSidebar"><a class="brand" href="dashboard.php"><img src="../user/img/logo.jpg" alt="ZPPSU logo"><span><strong>COMPLAINT AND FEEDBACK</strong><small>Your complaints and feedback are heard.</small></span></a><div class="nav-caption">WORKSPACE</div><nav class="side-nav" aria-label="Department navigation"><a class="nav-link" href="dashboard.php"><span class="nav-icon">▦</span><span>Overview</span></a><a class="nav-link active" href="assigned_complaints.php"><span class="nav-icon">▤</span><span>Complaints &amp; Inquiries</span><span class="nav-count"><?php echo $departmentOpenCount; ?></span></a><a class="nav-link" href="analytics.php"><span class="nav-icon">▥</span><span>Data Analytics</span></a><a class="nav-link" href="activity.php"><span class="nav-icon">◷</span><span>Activity history</span></a></nav><div class="nav-caption nav-caption-spaced">ACCOUNT</div><nav class="side-nav"><a class="nav-link" href="dashboard.php#department-info"><span class="nav-icon">▣</span><span>Department profile</span></a></nav><div class="sidebar-bottom"><div class="support-card"><div class="support-mark">?</div><strong>Department workspace</strong><p>Review assigned concerns and keep students informed with clear progress updates.</p></div><a class="logout-link" href="../logout.php"><span>↪</span> Sign out</a></div></aside>
 <main class="dept-main"><header class="topbar"><div class="topbar-left"><button class="mobile-menu" id="mobileMenu" aria-label="Open navigation" aria-expanded="false">☰</button><div><span class="top-eyebrow">DEPARTMENT PORTAL</span><strong>Complaints</strong></div></div></header>
-<div class="page-content"><section class="welcome-row"><div><div class="eyebrow">COMPLAINT MANAGEMENT</div><h1>Complaints</h1><p>Review concerns routed to <?php echo dh($departmentName); ?>.</p></div></section>
+<div class="page-content"><?php if ($flash): ?><div class="flash-message <?php echo dh($flash['type']); ?>" role="status"><span><?php echo $flash['type'] === 'success' ? '✓' : '!'; ?></span><?php echo dh($flash['message']); ?><button type="button" class="flash-close" aria-label="Dismiss message">×</button></div><?php endif; ?><section class="welcome-row"><div><div class="eyebrow">COMPLAINT MANAGEMENT</div><h1>Complaints</h1><p>Review concerns routed to <?php echo dh($departmentName); ?>.</p></div></section>
 <section class="department-complaint-counts"><article class="stat-card"><div class="stat-top"><span>Total</span></div><div class="stat-value"><?php echo $countComplaints; ?></div></article><article class="stat-card"><div class="stat-top"><span>Pending</span></div><div class="stat-value"><?php echo $pendingCount; ?></div></article><article class="stat-card"><div class="stat-top"><span>Under review</span></div><div class="stat-value"><?php echo $reviewCount; ?></div></article><article class="stat-card"><div class="stat-top"><span>In progress</span></div><div class="stat-value"><?php echo $progressCount; ?></div></article><article class="stat-card"><div class="stat-top"><span>Resolved / Rejected</span></div><div class="stat-value"><?php echo $resolvedCount . ' / ' . $rejectedCount; ?></div></article></section>
 <section class="panel complaints-panel"><div class="panel-heading complaints-heading"><div><h2>Complaints</h2><p><?php echo $countComplaints; ?> complaint(s) found</p></div></div>
 <form class="filter-bar department-toolbar" method="get"><label class="search-box"><span>⌕</span><input type="search" name="search" value="<?php echo dh($search); ?>" placeholder="Search complaints"></label><select name="status"><option value="">All statuses</option><?php foreach ($allowed as $status): if ($status !== ''): ?><option value="<?php echo dh($status); ?>" <?php echo $statusFilter === $status ? 'selected' : ''; ?>><?php echo dh($status); ?></option><?php endif; endforeach; ?></select><select name="category"><option value="">All categories</option><?php foreach ($categories as $category): ?><option value="<?php echo dh($category); ?>" <?php echo $categoryFilter === $category ? 'selected' : ''; ?>><?php echo dh($category); ?></option><?php endforeach; ?></select><input type="date" name="date" value="<?php echo dh($dateFilter); ?>" aria-label="Date"><select name="month"><option value="">All months</option><?php for ($m=1;$m<=12;$m++): $value=sprintf('%02d',$m); ?><option value="<?php echo $value; ?>" <?php echo $monthFilter === $value ? 'selected' : ''; ?>><?php echo date('F', mktime(0,0,0,$m,1)); ?></option><?php endfor; ?></select><select name="year"><option value="">All years</option><?php foreach ($years as $year): ?><option value="<?php echo dh($year); ?>" <?php echo $allowedYears === $year ? 'selected' : ''; ?>><?php echo dh($year); ?></option><?php endforeach; ?></select><button class="filter-button" type="submit">Apply</button><a class="clear-filter" href="assigned_complaints.php">Clear</a></form>
@@ -103,6 +105,23 @@ $departmentOpenCount = (int)mysqli_fetch_row(mysqli_query($db, "SELECT COUNT(*) 
             <div><span>Date</span><strong id="departmentChatDate"></strong></div>
             <div><span>Status</span><strong id="departmentChatStatus"></strong></div>
         </div>
+        <form class="department-status-form" method="post" action="dashboard.php">
+            <input type="hidden" name="csrf_token" value="<?php echo dh($_SESSION['csrf_department']); ?>">
+            <input type="hidden" name="action" value="update_complaint">
+            <input type="hidden" name="complaint_id" id="departmentStatusComplaintId">
+            <input type="hidden" name="return_to" value="assigned_complaints.php">
+            <label for="departmentNewStatus">Update complaint status</label>
+            <div class="department-status-controls">
+                <select name="new_status" id="departmentNewStatus" required>
+                    <option value="Under Review">Under Review</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Resolved">Resolved</option>
+                    <option value="Rejected">Rejected</option>
+                </select>
+                <textarea name="remarks" maxlength="2000" placeholder="Add an update for the student..." required></textarea>
+                <button type="submit">Save status</button>
+            </div>
+        </form>
         <div class="department-chat-description"><span>Description</span><p id="departmentChatDescription"></p></div>
         <div class="department-chat-description"><span>Supporting files</span><div class="department-chat-attachments" id="departmentChatAttachments">Loading attachments...</div></div>
         <div class="department-chat-conversation">

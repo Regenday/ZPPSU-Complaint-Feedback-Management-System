@@ -1,6 +1,6 @@
 (() => {
     let sidebar = document.getElementById('adminSidebar') || document.querySelector('.admin-sidebar');
-    const toggle = document.getElementById('mobileMenu');
+    let toggle = document.getElementById('mobileMenu');
     let overlay = document.getElementById('sidebarOverlay');
     if (!overlay && sidebar) {
         overlay = document.createElement('div');
@@ -84,6 +84,23 @@
             if (event.target === complaintModal) closeComplaintModal();
         });
     }
+
+    document.querySelectorAll('[data-toggle-target]').forEach(button => {
+        const panel = document.getElementById(button.dataset.toggleTarget);
+        if (!panel) return;
+
+        const initiallyOpen = button.getAttribute('aria-expanded') === 'true';
+        panel.hidden = !initiallyOpen;
+        button.textContent = initiallyOpen ? button.dataset.openLabel : button.dataset.closeLabel;
+
+        button.addEventListener('click', () => {
+            const isOpen = panel.hidden;
+            panel.hidden = !isOpen;
+            button.setAttribute('aria-expanded', String(isOpen));
+            button.textContent = isOpen ? button.dataset.openLabel : button.dataset.closeLabel;
+            if (isOpen) panel.querySelector('input:not([type="hidden"]), select, textarea')?.focus();
+        });
+    });
 
     async function loadAdminComplaintAttachments(complaintId) {
         const list = document.getElementById('adminComplaintAttachments');
@@ -170,15 +187,135 @@ function escapeAdminChat(value) {
     return element.innerHTML;
 }
 
-document.getElementById('adminComplaintMessageForm').addEventListener('submit', async function(event) {
-    event.preventDefault();
-    const formData = new FormData(this);
-    const response = await fetch('complaint_messages.php', { method: 'POST', body: formData });
-    const data = await response.json();
-    if (!response.ok) {
-        alert(data.error || 'Unable to send response.');
-        return;
+const adminComplaintMessageForm = document.getElementById('adminComplaintMessageForm');
+if (adminComplaintMessageForm) {
+    adminComplaintMessageForm.addEventListener('submit', async function(event) {
+        event.preventDefault();
+        const formData = new FormData(this);
+        const response = await fetch('complaint_messages.php', { method: 'POST', body: formData });
+        const data = await response.json();
+        if (!response.ok) {
+            alert(data.error || 'Unable to send response.');
+            return;
+        }
+        document.getElementById('adminComplaintMessageText').value = '';
+        loadAdminComplaintMessages(formData.get('complaint_id'));
+    });
+}
+
+const managementConfirmationToast = document.getElementById('adminActionConfirmationToast');
+if (managementConfirmationToast) {
+    let pendingManagementForm = null;
+    const confirmationTitle = document.getElementById('adminActionConfirmationTitle');
+    const confirmationMessage = document.getElementById('adminActionConfirmationMessage');
+    const confirmButton = managementConfirmationToast.querySelector('[data-confirm-submit]');
+    const cancelButton = managementConfirmationToast.querySelector('[data-confirm-cancel]');
+
+    const closeManagementConfirmation = () => {
+        managementConfirmationToast.hidden = true;
+        if (pendingManagementForm) pendingManagementForm.querySelector('[type="submit"]')?.focus();
+        pendingManagementForm = null;
+    };
+
+    document.querySelectorAll('form[data-confirmation-message]').forEach(form => {
+        form.addEventListener('submit', event => {
+            if (form.dataset.confirmed === 'true') {
+                delete form.dataset.confirmed;
+                return;
+            }
+            event.preventDefault();
+            pendingManagementForm = form;
+            confirmationTitle.textContent = form.dataset.confirmationTitle || 'Confirm action';
+            confirmationMessage.textContent = form.dataset.confirmationMessage;
+            const confirmationLabel = form.dataset.confirmationLabel || 'Confirm';
+            confirmButton.textContent = confirmationLabel;
+            confirmButton.classList.toggle('danger', /delete|deactivate/i.test(confirmationLabel));
+            managementConfirmationToast.hidden = false;
+            confirmButton.focus();
+        });
+    });
+
+    cancelButton.addEventListener('click', closeManagementConfirmation);
+    confirmButton.addEventListener('click', () => {
+        if (!pendingManagementForm) return;
+        const form = pendingManagementForm;
+        form.dataset.confirmed = 'true';
+        form.requestSubmit();
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !managementConfirmationToast.hidden) {
+            closeManagementConfirmation();
+        }
+    });
+}
+
+const managementEditToastOrigins = new WeakMap();
+const moveManagementEditToastToBody = form => {
+    if (!managementEditToastOrigins.has(form)) {
+        managementEditToastOrigins.set(form, {
+            parent: form.parentNode,
+            nextSibling: form.nextSibling
+        });
     }
-    document.getElementById('adminComplaintMessageText').value = '';
-    loadAdminComplaintMessages(formData.get('complaint_id'));
+    document.body.appendChild(form);
+};
+const closeManagementEditToast = form => {
+    form.hidden = true;
+    const origin = managementEditToastOrigins.get(form);
+    if (!origin || !origin.parent) return;
+    const nextSibling = origin.nextSibling && origin.nextSibling.parentNode === origin.parent
+        ? origin.nextSibling
+        : null;
+    origin.parent.insertBefore(form, nextSibling);
+};
+
+document.querySelectorAll('.management-entity-form:not([hidden])').forEach(form => {
+    moveManagementEditToastToBody(form);
+    const editButton = document.querySelector('[data-edit-target="' + form.id + '"]');
+    if (editButton) editButton.hidden = true;
+});
+
+document.querySelectorAll('[data-edit-target]').forEach(button => {
+    button.addEventListener('click', () => {
+        document.querySelectorAll('.management-entity-form:not([hidden])').forEach(openForm => {
+            closeManagementEditToast(openForm);
+            const openButton = document.querySelector('[data-edit-target="' + openForm.id + '"]');
+            if (openButton) openButton.hidden = false;
+        });
+        const form = document.getElementById(button.dataset.editTarget);
+        if (!form) return;
+        moveManagementEditToastToBody(form);
+        form.hidden = false;
+        button.hidden = true;
+        form.querySelector('input:not([type="hidden"]), select')?.focus();
+    });
+});
+
+document.querySelectorAll('[data-edit-cancel]').forEach(button => {
+    button.addEventListener('click', () => {
+        const form = button.closest('form');
+        if (!form) return;
+        closeManagementEditToast(form);
+        const editButton = document.querySelector('[data-edit-target="' + form.id + '"]');
+        if (editButton) {
+            editButton.hidden = false;
+            editButton.focus();
+        }
+    });
+});
+
+document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const form = document.querySelector('.management-entity-form:not([hidden])');
+    if (!form) return;
+    closeManagementEditToast(form);
+    const editButton = document.querySelector('[data-edit-target="' + form.id + '"]');
+    if (editButton) {
+        editButton.hidden = false;
+        editButton.focus();
+    }
+});
+
+document.querySelectorAll('.management-result-toast').forEach(toast => {
+    window.setTimeout(() => toast.remove(), 4500);
 });

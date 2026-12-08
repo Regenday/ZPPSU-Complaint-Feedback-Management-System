@@ -4,9 +4,12 @@ require_once '../db.php';
 require_once '../auth.php';
 require_once '../notification_helper.php';
 require_once '../user_settings_helper.php';
+require_once '../feedback_helper.php';
+require_once '../department_helper.php';
 
 require_login('student');
 ensureUserSettingsSchema($db);
+ensureFeedbackSchema($db);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header("Location: feedback.php");
@@ -14,12 +17,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $office = trim($_POST['office'] ?? '');
+$isAnonymous = ($_POST['anonymous'] ?? '') === '1' ? 1 : 0;
 $rating = filter_input(INPUT_POST, 'rating', FILTER_VALIDATE_INT, [
     'options' => ['min_range' => 1, 'max_range' => 5]
 ]);
 $message = trim($_POST['message'] ?? '');
 
-if ($office === '' || $rating === false || $message === '') {
+if ($office === '' || $rating === false || $rating === null || $message === '') {
     $_SESSION['feedback_error'] = 'Please select an office, rating, and message.';
     header("Location: feedback.php");
     exit;
@@ -46,9 +50,10 @@ if (!$department) {
 
 $stmt = mysqli_prepare(
     $db,
-    "INSERT INTO feedback (user_id, subject, message, rating, status) VALUES (?, ?, ?, ?, 'New')"
+    "INSERT INTO feedback (user_id, is_anonymous, subject, message, rating, status)
+     VALUES (?, ?, ?, ?, ?, 'New')"
 );
-mysqli_stmt_bind_param($stmt, 'issi', $_SESSION['user_id'], $office, $message, $rating);
+mysqli_stmt_bind_param($stmt, 'iissi', $_SESSION['user_id'], $isAnonymous, $office, $message, $rating);
 
 if (mysqli_stmt_execute($stmt)) {
     $_SESSION['feedback_success'] = 'Thank you. Your feedback was submitted successfully.';

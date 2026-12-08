@@ -4,54 +4,78 @@ require_once '../auth.php';
 require_login('admin');
 
 require_once '../db.php';
+require_once '../complaint_assignment_helper.php';
 
 $settingsMessage = '';
 $settingsError = '';
+$forwardingMessage = '';
+$forwardingMessageType = 'success';
+$forwardingMode = getComplaintForwardingMode($db);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $adminId = (int)$_SESSION['user_id'];
-    $newUsername = trim($_POST['username'] ?? '');
-    $currentPassword = $_POST['current_password'] ?? '';
-    $newPassword = $_POST['new_password'] ?? '';
-    $confirmPassword = $_POST['confirm_password'] ?? '';
+    require_valid_csrf();
 
-    $result = mysqli_prepare($db, "SELECT username, password FROM users WHERE id = ? AND role = 'admin' LIMIT 1");
-    mysqli_stmt_bind_param($result, "i", $adminId);
-    mysqli_stmt_execute($result);
-    $account = mysqli_fetch_assoc(mysqli_stmt_get_result($result));
-    mysqli_stmt_close($result);
-
-    if ($newUsername === '') {
-        $settingsError = 'Username is required.';
-    } elseif (!$account) {
-        $settingsError = 'Admin account could not be found.';
-    } elseif ($newPassword !== '' && (strlen($newPassword) < 8 || $newPassword !== $confirmPassword)) {
-        $settingsError = 'New passwords must match and contain at least 8 characters.';
-    } else {
-        $storedPassword = $account['password'];
-        $currentMatches = password_get_info($storedPassword)['algo'] === 0
-            ? hash_equals((string)$storedPassword, $currentPassword)
-            : password_verify($currentPassword, $storedPassword);
-
-        if (!$currentMatches) {
-            $settingsError = 'The current password is incorrect.';
+    if (isset($_POST['save_forwarding_mode'])) {
+        $requestedMode = $_POST['forwarding_mode'] ?? '';
+        if (in_array($requestedMode, ['automatic', 'manual'], true)) {
+            try {
+                setComplaintForwardingMode($db, $requestedMode);
+                $forwardingMode = $requestedMode;
+                $forwardingMessage = 'Complaint forwarding mode saved.';
+            } catch (Throwable $error) {
+                error_log('Complaint forwarding settings update failed: ' . $error->getMessage());
+                $forwardingMessage = 'Unable to save complaint forwarding mode. Please try again.';
+                $forwardingMessageType = 'error';
+            }
         } else {
-            if ($newPassword !== '') {
-                $hashedPassword = password_hash($newPassword, PASSWORD_DEFAULT);
-                $statement = mysqli_prepare($db, "UPDATE users SET username = ?, password = ? WHERE id = ? AND role = 'admin'");
-                mysqli_stmt_bind_param($statement, "ssi", $newUsername, $hashedPassword, $adminId);
-            } else {
-                $statement = mysqli_prepare($db, "UPDATE users SET username = ? WHERE id = ? AND role = 'admin'");
-                mysqli_stmt_bind_param($statement, "si", $newUsername, $adminId);
-            }
+            $forwardingMessage = 'Choose a valid complaint forwarding mode.';
+            $forwardingMessageType = 'error';
+        }
+    } else {
+        $adminId = (int)$_SESSION['user_id'];
+        $newUsername = trim($_POST['username'] ?? '');
+        $currentPassword = $_POST['current_password'] ?? '';
+        $newPassword = $_POST['new_password'] ?? '';
+        $confirmPassword = $_POST['confirm_password'] ?? '';
 
-            if (mysqli_stmt_execute($statement)) {
-                $_SESSION['username'] = $newUsername;
-                $settingsMessage = 'Admin account updated successfully.';
+        $result = mysqli_prepare($db, "SELECT username, password FROM users WHERE id = ? AND role = 'admin' LIMIT 1");
+        mysqli_stmt_bind_param($result, "i", $adminId);
+        mysqli_stmt_execute($result);
+        $account = mysqli_fetch_assoc(mysqli_stmt_get_result($result));
+        mysqli_stmt_close($result);
+
+        if ($newUsername === '') {
+            $settingsError = 'Username is required.';
+        } elseif (!$account) {
+            $settingsError = 'Admin account could not be found.';
+        } elseif ($newPassword !== '' && (strlen($newPassword) < 8 || $newPassword !== $confirmPassword)) {
+            $settingsError = 'New passwords must match and contain at least 8 characters.';
+        } else {
+            $storedPassword = $account['password'];
+            $currentMatches = password_get_info($storedPassword)['algo'] === 0
+                ? hash_equals((string)$storedPassword, $currentPassword)
+                : password_verify($currentPassword, $storedPassword);
+
+            if (!$currentMatches) {
+                $settingsError = 'The current password is incorrect.';
             } else {
-                $settingsError = 'Unable to update the admin account.';
+                if ($newPassword !== '') {
+                    $hashedPassword = password_hash($newPassword, PASSWORD_DEFAULT);
+                    $statement = mysqli_prepare($db, "UPDATE users SET username = ?, password = ? WHERE id = ? AND role = 'admin'");
+                    mysqli_stmt_bind_param($statement, "ssi", $newUsername, $hashedPassword, $adminId);
+                } else {
+                    $statement = mysqli_prepare($db, "UPDATE users SET username = ? WHERE id = ? AND role = 'admin'");
+                    mysqli_stmt_bind_param($statement, "si", $newUsername, $adminId);
+                }
+
+                if (mysqli_stmt_execute($statement)) {
+                    $_SESSION['username'] = $newUsername;
+                    $settingsMessage = 'Admin account updated successfully.';
+                } else {
+                    $settingsError = 'Unable to update the admin account.';
+                }
+                mysqli_stmt_close($statement);
             }
-            mysqli_stmt_close($statement);
         }
     }
 }
@@ -93,7 +117,7 @@ $adminName = $_SESSION['full_name'] ?? 'Administrator';
         .settings-button.logout:hover {background:#fff1f1;color:#8f3030}
         .settings-field {margin-bottom:16px}
         .settings-field label {display:block;font-size:12px;font-weight:700;color:#526983;margin-bottom:7px}
-        .settings-field input {width:min(420px,100%);height:42px;border:1px solid #dce4ec;border-radius:8px;padding:0 12px;font:500 12px 'DM Sans',sans-serif}
+        .settings-field input,.settings-field select {width:min(420px,100%);height:42px;border:1px solid #dce4ec;border-radius:8px;padding:0 12px;background:#fff;color:#526983;font:500 12px 'DM Sans',sans-serif}
         .settings-message,.settings-error {margin-bottom:16px;padding:11px 14px;border-radius:8px;font-size:12px;font-weight:600}
         .settings-message {background:#edf7f1;color:#287a59}
         .settings-error {background:#fff0ef;color:#a63e3e}
@@ -157,11 +181,32 @@ $adminName = $_SESSION['full_name'] ?? 'Administrator';
                         <?php if ($settingsMessage): ?><div class="settings-message"><?php echo htmlspecialchars($settingsMessage, ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
                         <?php if ($settingsError): ?><div class="settings-error"><?php echo htmlspecialchars($settingsError, ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
                         <form method="post">
+                            <?php echo csrf_field(); ?>
                             <div class="settings-field"><label for="adminUsername">Username</label><input id="adminUsername" name="username" value="<?php echo htmlspecialchars($adminUsername, ENT_QUOTES, 'UTF-8'); ?>" required></div>
                             <div class="settings-field"><label for="currentPassword">Current password</label><input id="currentPassword" name="current_password" type="password" required></div>
                             <div class="settings-field"><label for="newPassword">New password (optional)</label><input id="newPassword" name="new_password" type="password" minlength="8"></div>
                             <div class="settings-field"><label for="confirmPassword">Confirm new password</label><input id="confirmPassword" name="confirm_password" type="password" minlength="8"></div>
                             <button class="settings-button" type="submit">Save changes</button>
+                        </form>
+                    </div>
+                </article>
+                <article class="settings-card">
+                    <div class="settings-card-head"><h2>Complaint forwarding</h2><p>Choose how submitted complaints are routed to departments.</p></div>
+                    <div class="settings-card-body">
+                        <?php if ($forwardingMessage): ?><div class="<?php echo $forwardingMessageType === 'success' ? 'settings-message' : 'settings-error'; ?>" role="status"><?php echo htmlspecialchars($forwardingMessage, ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
+                        <form method="post">
+                            <?php echo csrf_field(); ?>
+                            <div class="settings-field">
+                                <label for="forwardingMode">Forwarding mode</label>
+                                <select id="forwardingMode" name="forwarding_mode" required>
+                                    <option value="automatic" <?php echo $forwardingMode === 'automatic' ? 'selected' : ''; ?>>Automatic forwarding</option>
+                                    <option value="manual" <?php echo $forwardingMode === 'manual' ? 'selected' : ''; ?>>Manual admin forwarding</option>
+                                </select>
+                            </div>
+                            <div class="settings-row">
+                                <div><strong><?php echo $forwardingMode === 'automatic' ? 'Automatic forwarding is on' : 'Manual forwarding is on'; ?></strong><p><?php echo $forwardingMode === 'automatic' ? 'New complaints are sent to the department selected by the student.' : 'New complaints wait in the admin Complaints page until an admin selects a department and forwards them.'; ?></p></div>
+                            </div>
+                            <button class="settings-button" type="submit" name="save_forwarding_mode">Save forwarding settings</button>
                         </form>
                     </div>
                 </article>

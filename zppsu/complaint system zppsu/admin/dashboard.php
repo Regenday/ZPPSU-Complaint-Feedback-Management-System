@@ -2,7 +2,9 @@
 session_start();
 require_once '../db.php';
 require_once '../auth.php';
+require_once '../feedback_helper.php';
 require_login('admin');
+ensureFeedbackSchema($db);
 
 $complaintMessage = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_complaint_status'])) {
@@ -63,7 +65,7 @@ if ($result) {
 }
 
 $recentFeedback = [];
-$sql = "SELECT f.id, f.subject, f.message, f.rating, f.status, f.submitted_at, u.full_name
+$sql = "SELECT f.id, f.subject, f.message, f.rating, f.status, f.submitted_at, f.is_anonymous, u.full_name
         FROM feedback f
         LEFT JOIN users u ON u.id = f.user_id
         ORDER BY f.submitted_at DESC LIMIT 4";
@@ -329,8 +331,9 @@ function statusClass($status) {
                     <div class="panel-heading"><div><h2>Recent feedback</h2><p>Latest student feedback submissions</p></div><span class="small-counter"><?php echo $newFeedback; ?> new</span></div>
                     <?php if ($recentFeedback): foreach ($recentFeedback as $f): ?>
                     <div class="feedback-item">
-                        <div class="feedback-avatar"><?php echo h(strtoupper(substr($f['full_name'] ?: 'S', 0, 1))); ?></div>
-                        <div class="feedback-copy"><strong><?php echo h($f['subject'] ?: 'General feedback'); ?></strong><p><?php echo h(mb_strimwidth($f['message'], 0, 100, '…')); ?></p><span><?php echo h($f['full_name'] ?: 'Student'); ?> · <?php echo date('M j, Y', strtotime($f['submitted_at'])); ?></span></div>
+                        <?php $feedbackAuthor = !empty($f['is_anonymous']) ? 'Anonymous' : ($f['full_name'] ?: 'Student'); ?>
+                        <div class="feedback-avatar"><?php echo h(strtoupper(substr($feedbackAuthor, 0, 1))); ?></div>
+                        <div class="feedback-copy"><strong><?php echo h($f['subject'] ?: 'General feedback'); ?></strong><p><?php echo h(mb_strimwidth($f['message'], 0, 100, '…')); ?></p><span><?php echo h($feedbackAuthor); ?> · <?php echo date('M j, Y', strtotime($f['submitted_at'])); ?></span></div>
                         <div class="rating"><?php echo $f['rating'] ? str_repeat('★', (int)$f['rating']) : '—'; ?></div>
                     </div>
                     <?php endforeach; else: ?>

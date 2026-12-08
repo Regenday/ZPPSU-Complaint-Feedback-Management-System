@@ -202,6 +202,7 @@
 .fb-global-search {
     width: 250px;
     height: 39px;
+    margin: 0;
     border: 1px solid #dce4ec;
     border-radius: 9px;
     display: flex;
@@ -226,6 +227,13 @@
     border-radius: 4px;
     font-size: 8px;
     white-space: nowrap;
+}
+
+.fb-global-search a {
+    color: #8294a9;
+    font-size: 17px;
+    line-height: 1;
+    text-decoration: none;
 }
 
 .fb-notification {

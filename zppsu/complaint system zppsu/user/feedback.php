@@ -3,26 +3,92 @@
 session_start();
 require_once '../db.php';
 require_once '../auth.php';
+require_once '../department_helper.php';
 
 require_login('student');
 
-$departmentResult = mysqli_query($db, 'SELECT department_name FROM departments ORDER BY department_name');
-if (!$departmentResult) {
-    throw new RuntimeException('Unable to load departments: ' . mysqli_error($db));
-}
-$departments = [];
-while ($department = mysqli_fetch_assoc($departmentResult)) {
-    $departments[] = $department;
-}
-mysqli_free_result($departmentResult);
+$departments = getDepartmentOptions($db);
 
-$username = $_SESSION['username'] ?? 'Maria Santos';
+$username = $_SESSION['username'] ?? 'Student';
 $initials = strtoupper(substr($username, 0, 1) . substr(strrchr(' ' . $username, ' '), 1, 1));
 $initials = preg_replace('/[^A-Z]/', '', $initials);
 $initials = substr($initials, 0, 2);
-if ($initials === '') $initials = 'MS';
+if ($initials === '') $initials = 'S';
 
 $studentInfo = trim(($_SESSION['course'] ?? '') . ' ' . ($_SESSION['year_level'] ?? '')) ?: 'Student';
+$studentId = (int)$_SESSION['user_id'];
+$feedbackSearchInput = $_GET['feedback_search'] ?? '';
+$feedbackSearch = is_string($feedbackSearchInput) ? trim($feedbackSearchInput) : '';
+if (function_exists('mb_substr')) {
+    $feedbackSearch = mb_substr($feedbackSearch, 0, 100);
+} else {
+    $feedbackSearch = substr($feedbackSearch, 0, 100);
+}
+
+$complaintCountStatement = mysqli_prepare(
+    $db,
+    "SELECT COUNT(*) FROM complaints WHERE user_id = ? AND status NOT IN ('Resolved', 'Rejected')"
+);
+if (!$complaintCountStatement) {
+    throw new RuntimeException('Unable to prepare complaint count lookup: ' . mysqli_error($db));
+}
+mysqli_stmt_bind_param($complaintCountStatement, 'i', $studentId);
+if (!mysqli_stmt_execute($complaintCountStatement)) {
+    $error = mysqli_stmt_error($complaintCountStatement);
+    mysqli_stmt_close($complaintCountStatement);
+    throw new RuntimeException('Unable to load complaint count: ' . $error);
+}
+$myComplaintCount = (int)mysqli_fetch_row(mysqli_stmt_get_result($complaintCountStatement))[0];
+mysqli_stmt_close($complaintCountStatement);
+
+$feedbackSummaryStatement = mysqli_prepare(
+    $db,
+    'SELECT COUNT(*) AS total, AVG(rating) AS average_rating
+     FROM feedback WHERE user_id = ?'
+);
+if (!$feedbackSummaryStatement) {
+    throw new RuntimeException('Unable to prepare feedback summary lookup: ' . mysqli_error($db));
+}
+mysqli_stmt_bind_param($feedbackSummaryStatement, 'i', $studentId);
+if (!mysqli_stmt_execute($feedbackSummaryStatement)) {
+    $error = mysqli_stmt_error($feedbackSummaryStatement);
+    mysqli_stmt_close($feedbackSummaryStatement);
+    throw new RuntimeException('Unable to load feedback summary: ' . $error);
+}
+$feedbackSummary = mysqli_fetch_assoc(mysqli_stmt_get_result($feedbackSummaryStatement));
+mysqli_stmt_close($feedbackSummaryStatement);
+
+$recentFeedback = [];
+$feedbackSql = 'SELECT subject, rating, submitted_at FROM feedback WHERE user_id = ?';
+$feedbackTypes = 'i';
+$feedbackParameters = [$studentId];
+if ($feedbackSearch !== '') {
+    $feedbackSql .= ' AND (subject LIKE ? OR message LIKE ?)';
+    $feedbackTypes .= 'ss';
+    $searchPattern = '%' . $feedbackSearch . '%';
+    $feedbackParameters[] = $searchPattern;
+    $feedbackParameters[] = $searchPattern;
+}
+$feedbackSql .= ' ORDER BY submitted_at DESC LIMIT 5';
+$feedbackStatement = mysqli_prepare($db, $feedbackSql);
+if (!$feedbackStatement) {
+    throw new RuntimeException('Unable to prepare recent feedback lookup: ' . mysqli_error($db));
+}
+$feedbackBindParameters = [$feedbackStatement, $feedbackTypes];
+foreach ($feedbackParameters as $key => $value) {
+    $feedbackBindParameters[] = &$feedbackParameters[$key];
+}
+call_user_func_array('mysqli_stmt_bind_param', $feedbackBindParameters);
+if (!mysqli_stmt_execute($feedbackStatement)) {
+    $error = mysqli_stmt_error($feedbackStatement);
+    mysqli_stmt_close($feedbackStatement);
+    throw new RuntimeException('Unable to load recent feedback: ' . $error);
+}
+$recentFeedbackResult = mysqli_stmt_get_result($feedbackStatement);
+while ($row = mysqli_fetch_assoc($recentFeedbackResult)) {
+    $recentFeedback[] = $row;
+}
+mysqli_stmt_close($feedbackStatement);
 ?>
 
 <!DOCTYPE html>
@@ -66,7 +132,7 @@ $studentInfo = trim(($_SESSION['course'] ?? '') . ' ' . ($_SESSION['year_level']
             <a href="my_complaints.php">
                 <span class="fb-nav-icon">▤</span>
                 <span>My complaints</span>
-                <span class="fb-count">2</span>
+                <span class="fb-count"><?= $myComplaintCount ?></span>
             </a>
 
             <a href="feedback.php" class="active">
@@ -117,11 +183,12 @@ $studentInfo = trim(($_SESSION['course'] ?? '') . ' ' . ($_SESSION['year_level']
 
             <div class="fb-topbar-right">
 
-                <div class="fb-global-search">
+                <form class="fb-global-search" action="feedback.php" method="get" role="search">
                     <span>⌕</span>
-                    <input type="search" placeholder="Search complaints...">
-                    <small>⌘ K</small>
-                </div>
+                    <input type="search" name="feedback_search" id="feedbackSearch" value="<?= htmlspecialchars($feedbackSearch, ENT_QUOTES, 'UTF-8') ?>" maxlength="100" placeholder="Search your feedback..." aria-label="Search your feedback">
+                    <?php if ($feedbackSearch !== ''): ?><a href="feedback.php" aria-label="Clear feedback search">×</a><?php endif; ?>
+                    <small>Ctrl K</small>
+                </form>
 
                 <button class="fb-notification" type="button">♧</button>
 
@@ -235,18 +302,21 @@ $studentInfo = trim(($_SESSION['course'] ?? '') . ' ' . ($_SESSION['year_level']
 
                         <div class="fb-response-icon">▤</div>
 
-                        <h2>Every response counts.</h2>
+                        <h2>Your feedback at a glance.</h2>
 
                         <p>
-                            Feedback is reviewed weekly by the Quality Assurance
-                            Office and shared with the relevant department.
+                            Your submissions are saved here and available in your recent feedback.
                         </p>
 
                         <div class="fb-response-divider"></div>
 
                         <div class="fb-percentage">
-                            <strong>94%</strong>
-                            <span>of students say their feedback was acknowledged</span>
+                            <strong><?= (int)($feedbackSummary['total'] ?? 0) ?></strong>
+                            <span>feedback submissions</span>
+                        </div>
+                        <div class="fb-percentage" style="margin-top:12px">
+                            <strong><?= $feedbackSummary['average_rating'] !== null ? number_format((float)$feedbackSummary['average_rating'], 1) : '—' ?></strong>
+                            <span>average rating out of 5</span>
                         </div>
 
                     </div>
@@ -254,25 +324,29 @@ $studentInfo = trim(($_SESSION['course'] ?? '') . ' ' . ($_SESSION['year_level']
                     <div class="fb-recent-card">
 
                         <div class="fb-recent-heading">
-                            <h2>Recent feedback</h2>
-                            <p>Your latest submissions</p>
+                            <h2><?= $feedbackSearch !== '' ? 'Feedback search results' : 'Recent feedback' ?></h2>
+                            <p><?= $feedbackSearch !== '' ? 'Matching submissions from your account' : 'Your latest submissions' ?></p>
                         </div>
 
-                        <div class="fb-recent-item">
-                            <div>
-                                <strong>Library Services</strong>
-                                <span>May 12, 2025</span>
+                        <?php if ($recentFeedback): ?>
+                            <?php foreach ($recentFeedback as $feedback): ?>
+                                <?php $rating = max(0, min(5, (int)$feedback['rating'])); ?>
+                                <div class="fb-recent-item">
+                                    <div>
+                                        <strong><?= htmlspecialchars($feedback['subject'] ?: 'General feedback', ENT_QUOTES, 'UTF-8') ?></strong>
+                                        <span><?= htmlspecialchars(date('M j, Y', strtotime($feedback['submitted_at'])), ENT_QUOTES, 'UTF-8') ?></span>
+                                    </div>
+                                    <div class="fb-small-stars" aria-label="<?= $rating ?> out of 5 stars"><?= str_repeat('★', $rating) ?><span><?= str_repeat('★', 5 - $rating) ?></span></div>
+                                </div>
+                            <?php endforeach; ?>
+                        <?php else: ?>
+                            <div class="fb-recent-item">
+                                <div>
+                                    <strong><?= $feedbackSearch !== '' ? 'No matching feedback found' : 'No feedback submitted yet' ?></strong>
+                                    <span><?= $feedbackSearch !== '' ? 'Try another search term.' : 'Your latest submissions will appear here.' ?></span>
+                                </div>
                             </div>
-                            <div class="fb-small-stars">★★★★★</div>
-                        </div>
-
-                        <div class="fb-recent-item">
-                            <div>
-                                <strong>Registrar's Office</strong>
-                                <span>April 28, 2025</span>
-                            </div>
-                            <div class="fb-small-stars">★★★★<span>★</span></div>
-                        </div>
+                        <?php endif; ?>
 
                     </div>
 
@@ -314,6 +388,14 @@ starButtons.forEach(button => {
             );
         });
     });
+});
+
+const feedbackSearchInput = document.getElementById('feedbackSearch');
+document.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        feedbackSearchInput.focus();
+    }
 });
 
 </script>

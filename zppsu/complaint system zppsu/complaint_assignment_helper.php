@@ -1,5 +1,68 @@
 <?php
 
+function ensureComplaintForwardingSettingsSchema(mysqli $db): void
+{
+    $create = "CREATE TABLE IF NOT EXISTS complaint_system_settings (
+        setting_key VARCHAR(100) NOT NULL PRIMARY KEY,
+        setting_value VARCHAR(100) NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+    if (!mysqli_query($db, $create)) {
+        throw new RuntimeException('Unable to prepare complaint forwarding settings: ' . mysqli_error($db));
+    }
+
+    $seed = mysqli_prepare(
+        $db,
+        "INSERT IGNORE INTO complaint_system_settings (setting_key, setting_value)
+         VALUES ('complaint_forwarding_mode', 'automatic')"
+    );
+    if (!$seed || !mysqli_stmt_execute($seed)) {
+        $error = $seed ? mysqli_stmt_error($seed) : mysqli_error($db);
+        if ($seed) mysqli_stmt_close($seed);
+        throw new RuntimeException('Unable to initialize complaint forwarding settings: ' . $error);
+    }
+    mysqli_stmt_close($seed);
+}
+
+function getComplaintForwardingMode(mysqli $db): string
+{
+    ensureComplaintForwardingSettingsSchema($db);
+    $result = mysqli_query(
+        $db,
+        "SELECT setting_value FROM complaint_system_settings
+         WHERE setting_key = 'complaint_forwarding_mode' LIMIT 1"
+    );
+    if (!$result) {
+        throw new RuntimeException('Unable to load complaint forwarding mode: ' . mysqli_error($db));
+    }
+    $row = mysqli_fetch_assoc($result);
+    mysqli_free_result($result);
+
+    return ($row['setting_value'] ?? '') === 'manual' ? 'manual' : 'automatic';
+}
+
+function setComplaintForwardingMode(mysqli $db, string $mode): void
+{
+    if (!in_array($mode, ['automatic', 'manual'], true)) {
+        throw new InvalidArgumentException('Invalid complaint forwarding mode.');
+    }
+    ensureComplaintForwardingSettingsSchema($db);
+    $statement = mysqli_prepare(
+        $db,
+        "UPDATE complaint_system_settings SET setting_value = ?
+         WHERE setting_key = 'complaint_forwarding_mode'"
+    );
+    if (!$statement) {
+        throw new RuntimeException('Unable to prepare complaint forwarding setting update.');
+    }
+    mysqli_stmt_bind_param($statement, 's', $mode);
+    if (!mysqli_stmt_execute($statement)) {
+        $error = mysqli_stmt_error($statement);
+        mysqli_stmt_close($statement);
+        throw new RuntimeException('Unable to save complaint forwarding mode: ' . $error);
+    }
+    mysqli_stmt_close($statement);
+}
+
 function autoAssignPendingComplaints(mysqli $db, int $adminId): void
 {
     require_once __DIR__ . '/notification_helper.php';

@@ -68,27 +68,28 @@ unset($_SESSION['department_flash']);
 
 // Department personnel may update only complaints assigned to their own department.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_complaint') {
+    $returnTo = ($_POST['return_to'] ?? '') === 'assigned_complaints.php' ? 'assigned_complaints.php' : 'dashboard.php';
     $token = $_POST['csrf_token'] ?? '';
     if (!hash_equals($_SESSION['csrf_department'], $token)) {
         $_SESSION['department_flash'] = ['type' => 'error', 'message' => 'Your session token expired. Please try again.'];
-        header('Location: dashboard.php');
+        header('Location: ' . $returnTo);
         exit;
     }
 
     $complaintId = filter_input(INPUT_POST, 'complaint_id', FILTER_VALIDATE_INT);
     $newStatus = trim($_POST['new_status'] ?? '');
     $remarks = trim($_POST['remarks'] ?? '');
-    $allowedStatuses = ['Under Review', 'In Progress', 'Resolved'];
+    $allowedStatuses = ['Under Review', 'In Progress', 'Resolved', 'Rejected'];
 
     if (!$complaintId || !in_array($newStatus, $allowedStatuses, true) || $remarks === '') {
         $_SESSION['department_flash'] = ['type' => 'error', 'message' => 'Please choose a valid status and provide an update or remarks.'];
-        header('Location: dashboard.php');
+        header('Location: ' . $returnTo);
         exit;
     }
 
     if (mb_strlen($remarks) > 2000) {
         $_SESSION['department_flash'] = ['type' => 'error', 'message' => 'Remarks must not exceed 2,000 characters.'];
-        header('Location: dashboard.php');
+        header('Location: ' . $returnTo);
         exit;
     }
 
@@ -146,7 +147,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
         $_SESSION['department_flash'] = ['type' => 'error', 'message' => $e->getMessage()];
     }
 
-    header('Location: dashboard.php');
+    header('Location: ' . $returnTo);
     exit;
 }
 

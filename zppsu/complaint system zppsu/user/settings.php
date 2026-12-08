@@ -421,7 +421,7 @@ $initials = strtoupper(substr($username, 0, 1)) . 'S';
                                     <label>Course / Program</label>
                                     <select id="stCourse" name="course" required>
                                         <?php foreach ($programs as $program): ?>
-                                            <option value="<?= htmlspecialchars($program['program_name'], ENT_QUOTES, 'UTF-8') ?>" data-years="<?= (int)$program['year_count'] ?>" <?= $account['course'] === $program['program_name'] ? 'selected' : '' ?>><?= htmlspecialchars($program['program_name'], ENT_QUOTES, 'UTF-8') ?></option>
+                                            <option value="<?= htmlspecialchars($program['program_name'], ENT_QUOTES, 'UTF-8') ?>" data-years="<?= (int)$program['year_count'] ?>" <?= $account['course'] === $program['program_name'] ? 'selected' : '' ?>><?= htmlspecialchars($program['program_name'] . ' - ' . $program['college_name'], ENT_QUOTES, 'UTF-8') ?></option>
                                         <?php endforeach; ?>
                                     </select>
                                 </div>

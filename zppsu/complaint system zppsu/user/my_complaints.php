@@ -4,15 +4,14 @@ session_start();
 require_once '../db.php';
 require_once '../auth.php';
 require_once '../complaint_category_helper.php';
+require_once '../department_helper.php';
 
 require_login('student');
 $categories = getComplaintCategories($db);
 
 require_once 'complaint_attachment_helper.php';
 
-$departments = [];
-$departmentResult = mysqli_query($db, "SELECT id, department_name FROM departments ORDER BY department_name");
-while ($departmentRow = mysqli_fetch_assoc($departmentResult)) $departments[] = $departmentRow;
+$departments = getDepartmentOptions($db);
 
 $studentName = $_SESSION['full_name'];
 $studentCourse = trim(($_SESSION['course'] ?? '') . ' ' . ($_SESSION['year_level'] ?? '') . ' ' . ($_SESSION['section'] ?? ''));
