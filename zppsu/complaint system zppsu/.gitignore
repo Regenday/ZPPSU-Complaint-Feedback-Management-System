@@ -1,0 +1,10 @@
+# Private complaint attachments
+zppsu/complaint system zppsu/uploads/complaints/*
+
+# Database backups
+*.sql
+*.sql.zip
+
+# Environment and credentials
+.env
+.env.*

@@ -1,0 +1,15 @@
+LOGIN FIX NOTES
+
+The previous security ZIP had a broken session_bootstrap.php: it recursively required itself
+instead of calling session_start(). That prevented PHP sessions from being initialized and
+could break login and CSRF validation.
+
+This corrected package:
+- Calls session_start() correctly after configuring session cookies.
+- Keeps the original project folder structure and login UI.
+- Keeps compatibility with both password_hash() passwords and existing legacy plaintext
+  passwords; successful legacy logins are upgraded to password_hash().
+- Displays "Incorrect username or password. Please try again." for failed credentials.
+- Includes a CSRF token in the login form and validates it on POST.
+
+Do not change your database. Keep your existing XAMPP db.php credentials for local testing.
