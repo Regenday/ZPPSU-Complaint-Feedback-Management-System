@@ -12,14 +12,16 @@ if (!isset($_SESSION['user_id'])) {
 ensureNotificationsTable($db);
 header('Content-Type: application/json');
 $userId = (int)$_SESSION['user_id'];
+csrf_field();
+$csrfToken = $_SESSION['csrf_token'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mark_read'])) {
+    require_valid_csrf();
     mysqli_query($db, "UPDATE notifications SET is_read = 1 WHERE user_id = " . $userId);
     echo json_encode(['success' => true]);
     exit;
 }
 
-mysqli_query($db, "ALTER TABLE notifications ADD COLUMN IF NOT EXISTS is_read TINYINT(1) NOT NULL DEFAULT 0");
 $statement = mysqli_prepare($db, "SELECT id, title, message, notification_type, is_read, created_at FROM notifications WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 20");
 mysqli_stmt_bind_param($statement, 'i', $userId);
 mysqli_stmt_execute($statement);
@@ -32,4 +34,4 @@ while ($row = mysqli_fetch_assoc($result)) {
 }
 mysqli_stmt_close($statement);
 $unread = (int)mysqli_fetch_row(mysqli_query($db, "SELECT COUNT(*) FROM notifications WHERE user_id = {$userId} AND is_read = 0"))[0];
-echo json_encode(['notifications' => $notifications, 'unread' => $unread]);
+echo json_encode(['notifications' => $notifications, 'unread' => $unread, 'csrf_token' => $csrfToken]);

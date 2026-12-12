@@ -227,7 +227,7 @@ mysqli_stmt_close($feedbackStatement);
                         <p>Your feedback may be submitted anonymously.</p>
                     </div>
 
-                    <form id="feedbackForm" action="submit_feedback.php" method="POST">
+                    <form id="feedbackForm" action="submit_feedback.php" method="POST"><?php echo csrf_field(); ?>
 
                         <div class="fb-form-body">
 

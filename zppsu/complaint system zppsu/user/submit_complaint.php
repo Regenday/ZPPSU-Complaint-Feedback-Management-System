@@ -14,6 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header("Location: dashboard.php");
     exit;
 }
+require_valid_csrf();
 
 $category = trim($_POST['category'] ?? '');
 $departmentId = filter_input(INPUT_POST, 'department_id', FILTER_VALIDATE_INT);

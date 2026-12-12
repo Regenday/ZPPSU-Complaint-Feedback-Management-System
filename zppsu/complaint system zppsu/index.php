@@ -18,26 +18,6 @@ if (isset($_SESSION['user_id'])) {
 
 $error = '';
 
-function verify_password($password, $stored_password)
-{
-    $stored_password = (string) $stored_password;
-
-    // First check modern password_hash() values.
-    if (password_verify($password, $stored_password)) {
-        return true;
-    }
-
-    // Backward compatibility for existing legacy plaintext accounts.
-    // A successful legacy login is upgraded to a password hash below.
-    $info = password_get_info($stored_password);
-    $isPasswordHash = !empty($info['algo'])
-        || strpos($stored_password, '$2y$') === 0
-        || strpos($stored_password, '$2a$') === 0
-        || strpos($stored_password, '$argon2') === 0;
-
-    return !$isPasswordHash && hash_equals($stored_password, (string) $password);
-}
-
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';

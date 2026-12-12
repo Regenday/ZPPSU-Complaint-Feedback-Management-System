@@ -144,17 +144,22 @@
         submit.disabled = true;
         submit.textContent = 'Sending...';
         status.textContent = '';
-        const response = await fetch('complaint_messages.php', { method: 'POST', body: new FormData(chatForm) });
-        const data = await response.json();
-        if (!response.ok) {
-            status.textContent = data.error || 'Unable to send response.';
-        } else {
-            document.getElementById('departmentChatText').value = '';
-            status.textContent = 'Response sent.';
-            await loadDepartmentMessages(document.getElementById('departmentChatComplaintId').value);
+        try {
+            const response = await fetch('complaint_messages.php', { method: 'POST', body: new FormData(chatForm) });
+            const data = await response.json();
+            if (!response.ok) {
+                status.textContent = data.error || 'Unable to send response.';
+            } else {
+                document.getElementById('departmentChatText').value = '';
+                status.textContent = 'Response sent.';
+                await loadDepartmentMessages(document.getElementById('departmentChatComplaintId').value);
+            }
+        } catch (_) {
+            status.textContent = 'Network error. Please check your connection and try again.';
+        } finally {
+            submit.disabled = false;
+            submit.textContent = 'Send response';
         }
-        submit.disabled = false;
-        submit.textContent = 'Send response';
     });
 })();
 

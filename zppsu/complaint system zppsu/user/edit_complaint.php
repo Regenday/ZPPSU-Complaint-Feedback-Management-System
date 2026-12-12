@@ -12,6 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: my_complaints.php');
     exit;
 }
+require_valid_csrf();
 
 $complaintId = (int)($_POST['complaint_id'] ?? 0);
 $departmentId = filter_input(INPUT_POST, 'department_id', FILTER_VALIDATE_INT);

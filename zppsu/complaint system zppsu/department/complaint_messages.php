@@ -7,8 +7,6 @@ require_login('department');
 require_once '../notification_helper.php';
 header('Content-Type: application/json');
 
-mysqli_query($db, "ALTER TABLE complaint_messages MODIFY sender_role ENUM('student','admin','department') NOT NULL");
-
 $departmentId = (int)($_SESSION['department_id'] ?? 0);
 $complaintId = (int)($_REQUEST['complaint_id'] ?? 0);
 if ($departmentId <= 0 || $complaintId <= 0) {
@@ -29,6 +27,7 @@ if (!$assigned) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_valid_csrf();
     $message = trim($_POST['message'] ?? '');
     if ($message === '') {
         http_response_code(400);

@@ -538,7 +538,7 @@ function statusClass($status)
                 <small>Ask for an update or provide more information</small>
             </div>
             <div class="mc-message-list" id="complaintMessageList"></div>
-            <form class="mc-message-form" id="complaintMessageForm">
+            <form class="mc-message-form" id="complaintMessageForm"><?php echo csrf_field(); ?>
                 <input type="hidden" name="complaint_id" id="complaintMessageId">
                 <textarea name="message" id="complaintMessageText" placeholder="Type your message to the admin..." maxlength="2000" required></textarea>
                 <button type="submit" id="complaintMessageSubmit">Send</button>
@@ -569,7 +569,7 @@ function statusClass($status)
             Provide a few details so we can route your concern to the right office.
         </p>
 
-        <form action="submit_complaint.php" method="POST" enctype="multipart/form-data">
+        <form action="submit_complaint.php" method="POST" enctype="multipart/form-data"><?php echo csrf_field(); ?>
 
             <div class="mc-form-group">
 
@@ -661,7 +661,7 @@ function statusClass($status)
         <div class="mc-modal-label">EDIT COMPLAINT</div>
         <h2>Edit complaint</h2>
         <p class="mc-modal-description">Available only while the complaint is Pending. Supporting files are optional.</p>
-        <form action="edit_complaint.php" method="POST" enctype="multipart/form-data">
+        <form action="edit_complaint.php" method="POST" enctype="multipart/form-data"><?php echo csrf_field(); ?>
             <input type="hidden" name="complaint_id" id="editComplaintId">
             <div class="mc-form-group"><label for="editCategory">Concern category</label><select name="category" id="editCategory" required>
                 <?php if (!$categories): ?><option value="">No categories available</option><?php endif; ?>

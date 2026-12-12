@@ -78,6 +78,7 @@ function ensureStudentProgramsTable(mysqli $db): void
         program_name VARCHAR(100) NOT NULL UNIQUE,
         college_name VARCHAR(150) NOT NULL DEFAULT 'Unassigned',
         year_count TINYINT UNSIGNED NOT NULL DEFAULT 4,
+        is_active TINYINT(1) NOT NULL DEFAULT 1,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
     if (!mysqli_query($db, $create)) {
@@ -92,6 +93,16 @@ function ensureStudentProgramsTable(mysqli $db): void
     mysqli_free_result($collegeColumn);
     if (!$hasCollegeColumn && !mysqli_query($db, "ALTER TABLE academic_programs ADD COLUMN college_name VARCHAR(150) NOT NULL DEFAULT 'Unassigned' AFTER program_name")) {
         throw new RuntimeException('Unable to prepare academic program colleges: ' . mysqli_error($db));
+    }
+
+    $activeColumn = mysqli_query($db, "SHOW COLUMNS FROM academic_programs LIKE 'is_active'");
+    if (!$activeColumn) {
+        throw new RuntimeException('Unable to check academic program active status: ' . mysqli_error($db));
+    }
+    $hasActiveColumn = mysqli_num_rows($activeColumn) > 0;
+    mysqli_free_result($activeColumn);
+    if (!$hasActiveColumn && !mysqli_query($db, 'ALTER TABLE academic_programs ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1 AFTER year_count')) {
+        throw new RuntimeException('Unable to prepare academic program active status: ' . mysqli_error($db));
     }
 
     if (!mysqli_query($db, "CREATE TABLE IF NOT EXISTS academic_colleges (
@@ -255,9 +266,12 @@ function ensureStudentProgramsTable(mysqli $db): void
     mysqli_free_result($existingPrograms);
 }
 
-function getStudentPrograms(mysqli $db): array
+function getStudentPrograms(mysqli $db, bool $includeInactive = false): array
 {
-    $result = mysqli_query($db, 'SELECT id, program_name, college_name, year_count FROM academic_programs ORDER BY college_name, program_name');
+    $sql = 'SELECT id, program_name, college_name, year_count FROM academic_programs';
+    if (!$includeInactive) $sql .= ' WHERE is_active = 1';
+    $sql .= ' ORDER BY college_name, program_name';
+    $result = mysqli_query($db, $sql);
     if (!$result) {
         throw new RuntimeException('Unable to load academic programs: ' . mysqli_error($db));
     }
@@ -301,7 +315,7 @@ function ensureStudentCollege(mysqli $db, string $collegeName): void
 
 function studentProgramIsConfigured(mysqli $db, string $program): bool
 {
-    $statement = mysqli_prepare($db, 'SELECT id FROM academic_programs WHERE program_name = ? LIMIT 1');
+    $statement = mysqli_prepare($db, 'SELECT id FROM academic_programs WHERE program_name = ? AND is_active = 1 LIMIT 1');
     if (!$statement) {
         throw new RuntimeException('Unable to validate academic program.');
     }

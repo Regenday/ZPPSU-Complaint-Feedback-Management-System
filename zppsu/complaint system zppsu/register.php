@@ -1,7 +1,7 @@
 
 <?php
 session_start();
-require_once 'db.php';
+require_once 'db.php'; require_once 'auth.php';
 require_once 'student_program_helper.php';
 ensureStudentProgramsTable($db);
 $programs = getStudentPrograms($db);
@@ -21,6 +21,7 @@ $error = '';
 $success = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_valid_csrf();
     $student_number = trim($_POST['student_number'] ?? '');
     $full_name = trim($_POST['full_name'] ?? '');
     $username = trim($_POST['username'] ?? '');
@@ -350,7 +351,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <p>Register your student information to get started.</p>
         </div>
 
-        <form method="POST" action="" class="auth-form">
+        <form method="POST" action="" class="auth-form"><?php echo csrf_field(); ?>
 
             <?php if ($error !== ''): ?>
                 <div class="auth-error">

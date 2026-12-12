@@ -10,6 +10,7 @@ $error = '';
 $departments = getDepartmentOptions($db);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_valid_csrf();
     $userId = (int)($_POST['user_id'] ?? 0);
 
     if (isset($_POST['edit_user'])) {
@@ -63,17 +64,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         mysqli_stmt_close($statement);
     } elseif (isset($_POST['delete_user'])) {
-        if ($userId === (int)($_SESSION['user_id'] ?? 0)) {
+        if ($userId <= 0) {
+            $error = 'Select a valid user account.';
+        } elseif ($userId === (int)($_SESSION['user_id'] ?? 0)) {
             $error = 'You cannot delete your current admin account.';
         } else {
-            $statement = mysqli_prepare($db, "DELETE FROM users WHERE id = ?");
-            mysqli_stmt_bind_param($statement, "i", $userId);
-            if (mysqli_stmt_execute($statement)) {
-                $message = 'User deleted successfully.';
-            } else {
-                $error = 'Unable to delete user.';
+            // Preserve complaint and feedback history: referenced users cannot be deleted.
+            $hasRecords = false;
+            foreach ([
+                'SELECT COUNT(*) FROM complaints WHERE user_id = ?',
+                'SELECT COUNT(*) FROM feedback WHERE user_id = ?',
+                'SELECT COUNT(*) FROM complaint_updates WHERE user_id = ?',
+                'SELECT COUNT(*) FROM complaint_messages WHERE sender_id = ?'
+            ] as $recordSql) {
+                $recordCheck = mysqli_prepare($db, $recordSql);
+                if (!$recordCheck) {
+                    $hasRecords = true;
+                    break;
+                }
+                mysqli_stmt_bind_param($recordCheck, 'i', $userId);
+                mysqli_stmt_execute($recordCheck);
+                $recordCount = (int)mysqli_fetch_row(mysqli_stmt_get_result($recordCheck))[0];
+                mysqli_stmt_close($recordCheck);
+                if ($recordCount > 0) {
+                    $hasRecords = true;
+                    break;
+                }
             }
-            mysqli_stmt_close($statement);
+
+            if ($hasRecords) {
+                $error = 'This account has complaint, feedback, or message history. Deactivate it instead to preserve institutional records.';
+            } else {
+                $statement = mysqli_prepare($db, "DELETE FROM users WHERE id = ?");
+                if (!$statement) {
+                    $error = 'Unable to prepare user deletion.';
+                } else {
+                    mysqli_stmt_bind_param($statement, "i", $userId);
+                    if (mysqli_stmt_execute($statement)) {
+                        $message = 'User deleted successfully.';
+                    } else {
+                        $error = 'Unable to delete user.';
+                    }
+                    mysqli_stmt_close($statement);
+                }
+            }
         }
     }
 }
@@ -180,10 +214,10 @@ function h($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'
 </section>
 </main></div>
 
-<div class="user-modal-backdrop" id="editUserModal"><form class="user-modal" method="post"><h2>Edit user</h2><p>Update this user's account information.</p><input type="hidden" name="user_id" id="editUserId"><input type="hidden" name="edit_user" value="1"><div class="user-modal-field"><label>Full name</label><input name="full_name" id="editFullName" required></div><div class="user-modal-field"><label>Username</label><input name="username" id="editUsername" required></div><div class="user-modal-field"><label>Role</label><select name="role" id="editUserRole" style="width:100%;height:40px;border:1px solid #dce4ec;border-radius:8px;padding:0 11px"><option value="student">Student</option><option value="department">Department</option><option value="admin">Admin</option></select></div><div class="user-modal-field" id="editDepartmentField"><label>Assigned department</label><select name="department_id" id="editDepartmentId" style="width:100%;height:40px;border:1px solid #dce4ec;border-radius:8px;padding:0 11px"><option value="">Select department</option><?php foreach ($departments as $department): ?><option value="<?php echo (int)$department['id']; ?>"><?php echo h($department['department_name']); ?></option><?php endforeach; ?></select></div><div class="user-modal-actions"><button class="user-modal-button secondary" type="button" data-close-modal>Cancel</button><button class="user-modal-button" type="submit">Save changes</button></div></form></div>
-<div class="user-modal-backdrop" id="createDepartmentUserModal"><form class="user-modal" method="post"><h2>Add department account</h2><p>Create an account assigned to one department.</p><input type="hidden" name="create_department_user" value="1"><div class="user-modal-field"><label>Full name</label><input name="full_name" required></div><div class="user-modal-field"><label>Username</label><input name="username" required></div><div class="user-modal-field"><label>Password</label><input name="password" type="password" minlength="8" required></div><div class="user-modal-field"><label>Department</label><select name="department_id" required style="width:100%;height:40px;border:1px solid #dce4ec;border-radius:8px;padding:0 11px"><option value="">Select department</option><?php foreach ($departments as $department): ?><option value="<?php echo (int)$department['id']; ?>"><?php echo h($department['department_name']); ?></option><?php endforeach; ?></select></div><div class="user-modal-actions"><button class="user-modal-button secondary" type="button" data-close-modal>Cancel</button><button class="user-modal-button" type="submit">Create account</button></div></form></div>
-<div class="user-modal-backdrop" id="statusUserModal"><form class="user-modal" method="post"><h2 id="statusModalTitle">Change account status</h2><p id="statusModalText"></p><input type="hidden" name="user_id" id="statusUserId"><input type="hidden" name="account_status" id="statusValue"><input type="hidden" name="toggle_status" value="1"><div class="user-modal-actions"><button class="user-modal-button secondary" type="button" data-close-modal>Cancel</button><button class="user-modal-button" type="submit" id="statusConfirmButton">Confirm</button></div></form></div>
-<div class="user-modal-backdrop" id="deleteUserModal"><form class="user-modal" method="post"><h2>Delete user?</h2><p>This permanently removes the selected user account. This action cannot be undone.</p><input type="hidden" name="user_id" id="deleteUserId"><input type="hidden" name="delete_user" value="1"><div class="user-modal-actions"><button class="user-modal-button secondary" type="button" data-close-modal>Cancel</button><button class="user-modal-button danger" type="submit">Delete user</button></div></form></div>
+<div class="user-modal-backdrop" id="editUserModal"><form class="user-modal" method="post"><?php echo csrf_field(); ?><h2>Edit user</h2><p>Update this user's account information.</p><input type="hidden" name="user_id" id="editUserId"><input type="hidden" name="edit_user" value="1"><div class="user-modal-field"><label>Full name</label><input name="full_name" id="editFullName" required></div><div class="user-modal-field"><label>Username</label><input name="username" id="editUsername" required></div><div class="user-modal-field"><label>Role</label><select name="role" id="editUserRole" style="width:100%;height:40px;border:1px solid #dce4ec;border-radius:8px;padding:0 11px"><option value="student">Student</option><option value="department">Department</option><option value="admin">Admin</option></select></div><div class="user-modal-field" id="editDepartmentField"><label>Assigned department</label><select name="department_id" id="editDepartmentId" style="width:100%;height:40px;border:1px solid #dce4ec;border-radius:8px;padding:0 11px"><option value="">Select department</option><?php foreach ($departments as $department): ?><option value="<?php echo (int)$department['id']; ?>"><?php echo h($department['department_name']); ?></option><?php endforeach; ?></select></div><div class="user-modal-actions"><button class="user-modal-button secondary" type="button" data-close-modal>Cancel</button><button class="user-modal-button" type="submit">Save changes</button></div></form></div>
+<div class="user-modal-backdrop" id="createDepartmentUserModal"><form class="user-modal" method="post"><?php echo csrf_field(); ?><h2>Add department account</h2><p>Create an account assigned to one department.</p><input type="hidden" name="create_department_user" value="1"><div class="user-modal-field"><label>Full name</label><input name="full_name" required></div><div class="user-modal-field"><label>Username</label><input name="username" required></div><div class="user-modal-field"><label>Password</label><input name="password" type="password" minlength="8" required></div><div class="user-modal-field"><label>Department</label><select name="department_id" required style="width:100%;height:40px;border:1px solid #dce4ec;border-radius:8px;padding:0 11px"><option value="">Select department</option><?php foreach ($departments as $department): ?><option value="<?php echo (int)$department['id']; ?>"><?php echo h($department['department_name']); ?></option><?php endforeach; ?></select></div><div class="user-modal-actions"><button class="user-modal-button secondary" type="button" data-close-modal>Cancel</button><button class="user-modal-button" type="submit">Create account</button></div></form></div>
+<div class="user-modal-backdrop" id="statusUserModal"><form class="user-modal" method="post"><?php echo csrf_field(); ?><h2 id="statusModalTitle">Change account status</h2><p id="statusModalText"></p><input type="hidden" name="user_id" id="statusUserId"><input type="hidden" name="account_status" id="statusValue"><input type="hidden" name="toggle_status" value="1"><div class="user-modal-actions"><button class="user-modal-button secondary" type="button" data-close-modal>Cancel</button><button class="user-modal-button" type="submit" id="statusConfirmButton">Confirm</button></div></form></div>
+<div class="user-modal-backdrop" id="deleteUserModal"><form class="user-modal" method="post"><?php echo csrf_field(); ?><h2>Delete user?</h2><p>This permanently removes the selected user account. This action cannot be undone.</p><input type="hidden" name="user_id" id="deleteUserId"><input type="hidden" name="delete_user" value="1"><div class="user-modal-actions"><button class="user-modal-button secondary" type="button" data-close-modal>Cancel</button><button class="user-modal-button danger" type="submit">Delete user</button></div></form></div>
 <?php if ($message): ?><div class="toast"><?php echo h($message); ?></div><?php endif; ?>
 <?php if ($error): ?><div class="toast error"><?php echo h($error); ?></div><?php endif; ?>
 <script src="admin.js"></script>

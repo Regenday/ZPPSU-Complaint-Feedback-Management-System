@@ -7,6 +7,8 @@
                 ? '../notifications.php'
                 : 'notifications.php';
 
+    let notificationCsrfToken = '';
+
     function injectStyles() {
         if (document.getElementById('notificationStyles')) return;
         const style = document.createElement('style');
@@ -33,6 +35,7 @@
             const response = await fetch(basePath, {headers: {'Accept': 'application/json'}});
             if (!response.ok) return;
             const data = await response.json();
+            notificationCsrfToken = data.csrf_token || notificationCsrfToken;
             badge.textContent = data.unread > 99 ? '99+' : data.unread;
             badge.hidden = data.unread === 0;
             const list = panel.querySelector('.notification-list');
@@ -78,7 +81,7 @@
             loadNotifications(button, panel, badge);
         });
         panel.querySelector('.notification-mark-all').addEventListener('click', async () => {
-            await fetch(basePath, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'mark_read=1'});
+            await fetch(basePath, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: new URLSearchParams({mark_read: '1', csrf_token: notificationCsrfToken}).toString()});
             badge.hidden = true;
             badge.textContent = '0';
             loadNotifications(button, panel, badge);

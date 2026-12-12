@@ -8,18 +8,6 @@ require_once '../notification_helper.php';
 
 header('Content-Type: application/json');
 
-mysqli_query($db, "CREATE TABLE IF NOT EXISTS complaint_messages (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    complaint_id INT NOT NULL,
-    sender_id INT NOT NULL,
-    sender_role ENUM('student','admin','department') NOT NULL,
-    message TEXT NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    INDEX complaint_idx (complaint_id),
-    INDEX sender_idx (sender_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-mysqli_query($db, "ALTER TABLE complaint_messages MODIFY sender_role ENUM('student','admin','department') NOT NULL");
-
 $complaintId = (int)($_REQUEST['complaint_id'] ?? 0);
 $userId = (int)$_SESSION['user_id'];
 if ($complaintId <= 0) {
@@ -40,6 +28,7 @@ if (!$owned) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_valid_csrf();
     $message = trim($_POST['message'] ?? '');
     if ($message === '') {
         http_response_code(400);

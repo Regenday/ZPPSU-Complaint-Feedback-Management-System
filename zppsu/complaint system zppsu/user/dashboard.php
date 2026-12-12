@@ -363,7 +363,7 @@ mysqli_stmt_close($stmt);
             Provide a few details so we can route your concern to the right office.
         </p>
 
-        <form action="submit_complaint.php" method="POST" enctype="multipart/form-data">
+        <form action="submit_complaint.php" method="POST" enctype="multipart/form-data"><?php echo csrf_field(); ?>
 
             <div class="form-group">
                 <label for="category">Concern category</label>

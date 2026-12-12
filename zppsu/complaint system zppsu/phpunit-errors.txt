@@ -1,0 +1,191 @@
+PHPUnit Started (PHPUnit 11.5.58 using PHP 8.2.12 (cli) on WINNT)
+Test Runner Configured
+Bootstrap Finished (C:\xampp\htdocs\complaint\zppsu\complaint system zppsu\vendor/autoload.php)
+Event Facade Sealed
+Test Suite Loaded (15 tests)
+Test Runner Started
+Test Suite Sorted
+Test Runner Execution Started (15 tests)
+Test Suite Started (C:\xampp\htdocs\complaint\zppsu\complaint system zppsu\phpunit.xml, 15 tests)
+Test Suite Started (Complaint System Tests, 15 tests)
+Test Suite Started (ComplaintAssignmentHelperTest, 1 test)
+Test Preparation Started (ComplaintAssignmentHelperTest::testInvalidForwardingModeIsRejectedBeforeDatabaseAccess)
+Test Prepared (ComplaintAssignmentHelperTest::testInvalidForwardingModeIsRejectedBeforeDatabaseAccess)
+Test Passed (ComplaintAssignmentHelperTest::testInvalidForwardingModeIsRejectedBeforeDatabaseAccess)
+Test Finished (ComplaintAssignmentHelperTest::testInvalidForwardingModeIsRejectedBeforeDatabaseAccess)
+Test Suite Finished (ComplaintAssignmentHelperTest, 1 test)
+Test Suite Started (ComplaintSystemDatabaseTest, 14 tests)
+Test Preparation Started (ComplaintSystemDatabaseTest::testDefaultForwardingModeIsAutomatic)
+Before Test Method Called (ComplaintSystemDatabaseTest::setUp)
+Before Test Method Errored (ComplaintSystemDatabaseTest::setUp)
+Unknown column 'is_active' in 'field list'
+Before Test Method Finished:
+- ComplaintSystemDatabaseTest::setUp
+Test Preparation Failed (ComplaintSystemDatabaseTest::testDefaultForwardingModeIsAutomatic)
+Test Errored (ComplaintSystemDatabaseTest::testDefaultForwardingModeIsAutomatic)
+Unknown column 'is_active' in 'field list'
+After Test Method Called (ComplaintSystemDatabaseTest::tearDown)
+After Test Method Finished:
+- ComplaintSystemDatabaseTest::tearDown
+Test Preparation Started (ComplaintSystemDatabaseTest::testForwardingModeCanBeChangedToManual)
+Before Test Method Called (ComplaintSystemDatabaseTest::setUp)
+Before Test Method Errored (ComplaintSystemDatabaseTest::setUp)
+Unknown column 'is_active' in 'field list'
+Before Test Method Finished:
+- ComplaintSystemDatabaseTest::setUp
+Test Preparation Failed (ComplaintSystemDatabaseTest::testForwardingModeCanBeChangedToManual)
+Test Errored (ComplaintSystemDatabaseTest::testForwardingModeCanBeChangedToManual)
+Unknown column 'is_active' in 'field list'
+After Test Method Called (ComplaintSystemDatabaseTest::tearDown)
+After Test Method Finished:
+- ComplaintSystemDatabaseTest::tearDown
+Test Preparation Started (ComplaintSystemDatabaseTest::testForwardingModeCanBeChangedBackToAutomatic)
+Before Test Method Called (ComplaintSystemDatabaseTest::setUp)
+Before Test Method Errored (ComplaintSystemDatabaseTest::setUp)
+Unknown column 'is_active' in 'field list'
+Before Test Method Finished:
+- ComplaintSystemDatabaseTest::setUp
+Test Preparation Failed (ComplaintSystemDatabaseTest::testForwardingModeCanBeChangedBackToAutomatic)
+Test Errored (ComplaintSystemDatabaseTest::testForwardingModeCanBeChangedBackToAutomatic)
+Unknown column 'is_active' in 'field list'
+After Test Method Called (ComplaintSystemDatabaseTest::tearDown)
+After Test Method Finished:
+- ComplaintSystemDatabaseTest::tearDown
+Test Preparation Started (ComplaintSystemDatabaseTest::testUnknownStoredForwardingModeFallsBackToAutomatic)
+Before Test Method Called (ComplaintSystemDatabaseTest::setUp)
+Before Test Method Errored (ComplaintSystemDatabaseTest::setUp)
+Unknown column 'is_active' in 'field list'
+Before Test Method Finished:
+- ComplaintSystemDatabaseTest::setUp
+Test Preparation Failed (ComplaintSystemDatabaseTest::testUnknownStoredForwardingModeFallsBackToAutomatic)
+Test Errored (ComplaintSystemDatabaseTest::testUnknownStoredForwardingModeFallsBackToAutomatic)
+Unknown column 'is_active' in 'field list'
+After Test Method Called (ComplaintSystemDatabaseTest::tearDown)
+After Test Method Finished:
+- ComplaintSystemDatabaseTest::tearDown
+Test Preparation Started (ComplaintSystemDatabaseTest::testForwardingSettingsSchemaCanBeEnsuredMoreThanOnce)
+Before Test Method Called (ComplaintSystemDatabaseTest::setUp)
+Before Test Method Errored (ComplaintSystemDatabaseTest::setUp)
+Unknown column 'is_active' in 'field list'
+Before Test Method Finished:
+- ComplaintSystemDatabaseTest::setUp
+Test Preparation Failed (ComplaintSystemDatabaseTest::testForwardingSettingsSchemaCanBeEnsuredMoreThanOnce)
+Test Errored (ComplaintSystemDatabaseTest::testForwardingSettingsSchemaCanBeEnsuredMoreThanOnce)
+Unknown column 'is_active' in 'field list'
+After Test Method Called (ComplaintSystemDatabaseTest::tearDown)
+After Test Method Finished:
+- ComplaintSystemDatabaseTest::tearDown
+Test Preparation Started (ComplaintSystemDatabaseTest::testNotificationCanBeCreated)
+Before Test Method Called (ComplaintSystemDatabaseTest::setUp)
+Before Test Method Errored (ComplaintSystemDatabaseTest::setUp)
+Unknown column 'is_active' in 'field list'
+Before Test Method Finished:
+- ComplaintSystemDatabaseTest::setUp
+Test Preparation Failed (ComplaintSystemDatabaseTest::testNotificationCanBeCreated)
+Test Errored (ComplaintSystemDatabaseTest::testNotificationCanBeCreated)
+Unknown column 'is_active' in 'field list'
+After Test Method Called (ComplaintSystemDatabaseTest::tearDown)
+After Test Method Finished:
+- ComplaintSystemDatabaseTest::tearDown
+Test Preparation Started (ComplaintSystemDatabaseTest::testComplaintResponseNotificationIsSkippedWhenPreferenceIsDisabled)
+Before Test Method Called (ComplaintSystemDatabaseTest::setUp)
+Before Test Method Errored (ComplaintSystemDatabaseTest::setUp)
+Unknown column 'is_active' in 'field list'
+Before Test Method Finished:
+- ComplaintSystemDatabaseTest::setUp
+Test Preparation Failed (ComplaintSystemDatabaseTest::testComplaintResponseNotificationIsSkippedWhenPreferenceIsDisabled)
+Test Errored (ComplaintSystemDatabaseTest::testComplaintResponseNotificationIsSkippedWhenPreferenceIsDisabled)
+Unknown column 'is_active' in 'field list'
+After Test Method Called (ComplaintSystemDatabaseTest::tearDown)
+After Test Method Finished:
+- ComplaintSystemDatabaseTest::tearDown
+Test Preparation Started (ComplaintSystemDatabaseTest::testComplaintResponseNotificationDefaultsToEnabledWithoutPreferenceRow)
+Before Test Method Called (ComplaintSystemDatabaseTest::setUp)
+Before Test Method Errored (ComplaintSystemDatabaseTest::setUp)
+Unknown column 'is_active' in 'field list'
+Before Test Method Finished:
+- ComplaintSystemDatabaseTest::setUp
+Test Preparation Failed (ComplaintSystemDatabaseTest::testComplaintResponseNotificationDefaultsToEnabledWithoutPreferenceRow)
+Test Errored (ComplaintSystemDatabaseTest::testComplaintResponseNotificationDefaultsToEnabledWithoutPreferenceRow)
+Unknown column 'is_active' in 'field list'
+After Test Method Called (ComplaintSystemDatabaseTest::tearDown)
+After Test Method Finished:
+- ComplaintSystemDatabaseTest::tearDown
+Test Preparation Started (ComplaintSystemDatabaseTest::testComplaintResponseNotificationIsCreatedWhenPreferenceIsEnabled)
+Before Test Method Called (ComplaintSystemDatabaseTest::setUp)
+Before Test Method Errored (ComplaintSystemDatabaseTest::setUp)
+Unknown column 'is_active' in 'field list'
+Before Test Method Finished:
+- ComplaintSystemDatabaseTest::setUp
+Test Preparation Failed (ComplaintSystemDatabaseTest::testComplaintResponseNotificationIsCreatedWhenPreferenceIsEnabled)
+Test Errored (ComplaintSystemDatabaseTest::testComplaintResponseNotificationIsCreatedWhenPreferenceIsEnabled)
+Unknown column 'is_active' in 'field list'
+After Test Method Called (ComplaintSystemDatabaseTest::tearDown)
+After Test Method Finished:
+- ComplaintSystemDatabaseTest::tearDown
+Test Preparation Started (ComplaintSystemDatabaseTest::testNotifyUsersRemovesDuplicateAndEmptyIds)
+Before Test Method Called (ComplaintSystemDatabaseTest::setUp)
+Before Test Method Errored (ComplaintSystemDatabaseTest::setUp)
+Unknown column 'is_active' in 'field list'
+Before Test Method Finished:
+- ComplaintSystemDatabaseTest::setUp
+Test Preparation Failed (ComplaintSystemDatabaseTest::testNotifyUsersRemovesDuplicateAndEmptyIds)
+Test Errored (ComplaintSystemDatabaseTest::testNotifyUsersRemovesDuplicateAndEmptyIds)
+Unknown column 'is_active' in 'field list'
+After Test Method Called (ComplaintSystemDatabaseTest::tearDown)
+After Test Method Finished:
+- ComplaintSystemDatabaseTest::tearDown
+Test Preparation Started (ComplaintSystemDatabaseTest::testNotifyRoleTargetsOnlyActiveUsersInSelectedDepartment)
+Before Test Method Called (ComplaintSystemDatabaseTest::setUp)
+Before Test Method Errored (ComplaintSystemDatabaseTest::setUp)
+Unknown column 'is_active' in 'field list'
+Before Test Method Finished:
+- ComplaintSystemDatabaseTest::setUp
+Test Preparation Failed (ComplaintSystemDatabaseTest::testNotifyRoleTargetsOnlyActiveUsersInSelectedDepartment)
+Test Errored (ComplaintSystemDatabaseTest::testNotifyRoleTargetsOnlyActiveUsersInSelectedDepartment)
+Unknown column 'is_active' in 'field list'
+After Test Method Called (ComplaintSystemDatabaseTest::tearDown)
+After Test Method Finished:
+- ComplaintSystemDatabaseTest::tearDown
+Test Preparation Started (ComplaintSystemDatabaseTest::testNotifyRoleWithoutDepartmentTargetsAllActiveUsersOfRole)
+Before Test Method Called (ComplaintSystemDatabaseTest::setUp)
+Before Test Method Errored (ComplaintSystemDatabaseTest::setUp)
+Unknown column 'is_active' in 'field list'
+Before Test Method Finished:
+- ComplaintSystemDatabaseTest::setUp
+Test Preparation Failed (ComplaintSystemDatabaseTest::testNotifyRoleWithoutDepartmentTargetsAllActiveUsersOfRole)
+Test Errored (ComplaintSystemDatabaseTest::testNotifyRoleWithoutDepartmentTargetsAllActiveUsersOfRole)
+Unknown column 'is_active' in 'field list'
+After Test Method Called (ComplaintSystemDatabaseTest::tearDown)
+After Test Method Finished:
+- ComplaintSystemDatabaseTest::tearDown
+Test Preparation Started (ComplaintSystemDatabaseTest::testAutomaticAssignmentUpdatesStatusHistoryAndDepartmentNotification)
+Before Test Method Called (ComplaintSystemDatabaseTest::setUp)
+Before Test Method Errored (ComplaintSystemDatabaseTest::setUp)
+Unknown column 'is_active' in 'field list'
+Before Test Method Finished:
+- ComplaintSystemDatabaseTest::setUp
+Test Preparation Failed (ComplaintSystemDatabaseTest::testAutomaticAssignmentUpdatesStatusHistoryAndDepartmentNotification)
+Test Errored (ComplaintSystemDatabaseTest::testAutomaticAssignmentUpdatesStatusHistoryAndDepartmentNotification)
+Unknown column 'is_active' in 'field list'
+After Test Method Called (ComplaintSystemDatabaseTest::tearDown)
+After Test Method Finished:
+- ComplaintSystemDatabaseTest::tearDown
+Test Preparation Started (ComplaintSystemDatabaseTest::testAutomaticAssignmentDoesNotChangeComplaintsWithoutEligibleDepartment)
+Before Test Method Called (ComplaintSystemDatabaseTest::setUp)
+Before Test Method Errored (ComplaintSystemDatabaseTest::setUp)
+Unknown column 'is_active' in 'field list'
+Before Test Method Finished:
+- ComplaintSystemDatabaseTest::setUp
+Test Preparation Failed (ComplaintSystemDatabaseTest::testAutomaticAssignmentDoesNotChangeComplaintsWithoutEligibleDepartment)
+Test Errored (ComplaintSystemDatabaseTest::testAutomaticAssignmentDoesNotChangeComplaintsWithoutEligibleDepartment)
+Unknown column 'is_active' in 'field list'
+After Test Method Called (ComplaintSystemDatabaseTest::tearDown)
+After Test Method Finished:
+- ComplaintSystemDatabaseTest::tearDown
+Test Suite Finished (ComplaintSystemDatabaseTest, 14 tests)
+Test Suite Finished (Complaint System Tests, 15 tests)
+Test Suite Finished (C:\xampp\htdocs\complaint\zppsu\complaint system zppsu\phpunit.xml, 15 tests)
+Test Runner Execution Finished
+Test Runner Finished
+PHPUnit Finished (Shell Exit Code: 2)

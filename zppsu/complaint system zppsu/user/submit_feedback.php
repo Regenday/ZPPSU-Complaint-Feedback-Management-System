@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header("Location: feedback.php");
     exit;
 }
+require_valid_csrf();
 
 $office = trim($_POST['office'] ?? '');
 $isAnonymous = ($_POST['anonymous'] ?? '') === '1' ? 1 : 0;

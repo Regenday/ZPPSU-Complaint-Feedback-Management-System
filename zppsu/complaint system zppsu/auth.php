@@ -1,5 +1,22 @@
 <?php
 
+function verify_password($password, $stored_password)
+{
+    $stored_password = (string) $stored_password;
+
+    if (password_verify($password, $stored_password)) {
+        return true;
+    }
+
+    $info = password_get_info($stored_password);
+    $isPasswordHash = !empty($info['algo'])
+        || strpos($stored_password, '$2y$') === 0
+        || strpos($stored_password, '$2a$') === 0
+        || strpos($stored_password, '$argon2') === 0;
+
+    return !$isPasswordHash && hash_equals($stored_password, (string) $password);
+}
+
 function csrf_field()
 {
     if (session_status() !== PHP_SESSION_ACTIVE) {

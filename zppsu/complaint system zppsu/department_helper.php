@@ -2,7 +2,7 @@
 
 function getDepartmentOptions(mysqli $db): array
 {
-    $result = mysqli_query($db, 'SELECT id, department_name FROM departments ORDER BY department_name');
+    $result = mysqli_query($db, 'SELECT id, department_name FROM departments WHERE is_active = 1 ORDER BY department_name');
     if (!$result) {
         throw new RuntimeException('Unable to load departments: ' . mysqli_error($db));
     }

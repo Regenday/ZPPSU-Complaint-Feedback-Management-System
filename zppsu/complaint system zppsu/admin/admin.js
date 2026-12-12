@@ -192,14 +192,22 @@ if (adminComplaintMessageForm) {
     adminComplaintMessageForm.addEventListener('submit', async function(event) {
         event.preventDefault();
         const formData = new FormData(this);
-        const response = await fetch('complaint_messages.php', { method: 'POST', body: formData });
-        const data = await response.json();
-        if (!response.ok) {
-            alert(data.error || 'Unable to send response.');
-            return;
+        const submit = this.querySelector('button[type="submit"]');
+        if (submit) submit.disabled = true;
+        try {
+            const response = await fetch('complaint_messages.php', { method: 'POST', body: formData });
+            const data = await response.json();
+            if (!response.ok) {
+                alert(data.error || 'Unable to send response.');
+                return;
+            }
+            document.getElementById('adminComplaintMessageText').value = '';
+            loadAdminComplaintMessages(formData.get('complaint_id'));
+        } catch (_) {
+            alert('Network error. Please check your connection and try again.');
+        } finally {
+            if (submit) submit.disabled = false;
         }
-        document.getElementById('adminComplaintMessageText').value = '';
-        loadAdminComplaintMessages(formData.get('complaint_id'));
     });
 }
 

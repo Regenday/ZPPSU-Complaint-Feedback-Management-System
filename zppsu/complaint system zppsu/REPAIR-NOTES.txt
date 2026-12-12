@@ -1,0 +1,33 @@
+ZPPSU COMPLAINT SYSTEM - REPAIR PATCH NOTES
+
+This package contains the updated project source.
+
+Changes made:
+- Set the MySQL connection character set to utf8mb4 and avoid exposing connection details to visitors.
+- Added CSRF protection to student complaint submission/editing, feedback submission, registration, admin user management, admin dashboard status updates, chat replies, and notification mark-as-read requests.
+- Added complaint status history and student notification when an administrator changes a status from the dashboard.
+- Added student notifications when an administrator changes a complaint status from the Complaints page.
+- Prevented deletion of user accounts that have complaint, feedback, or message history; deactivate those accounts instead so institutional records remain intact.
+- Hid inactive complaint categories, departments, and academic programs from student-facing selection lists. Admin academic-program management still displays inactive programs.
+- Removed repeated CREATE/ALTER TABLE statements from chat polling endpoints; the supplied database already contains the complaint_messages table.
+- Improved chat form handling so network errors do not leave the Send button disabled.
+- Removed empty accidental files whose names were fragments of SQL/PHP output.
+
+IMPORTANT INSTALLATION:
+1. Back up your current project folder first.
+2. Extract this project folder and replace the old project files. Keep the folder name:
+   complaint system zppsu
+3. Keep your existing database. Do NOT import the SQL dump over your live database unless you have a verified backup and intentionally need a fresh restore.
+4. Confirm db.php matches your XAMPP MySQL settings. Default in this project:
+   host=localhost, user=root, password=(blank), database=zppsu_complaint_system
+5. Open:
+   http://localhost/complaint/zppsu/complaint%20system%20zppsu/
+   Adjust the URL if your htdocs folder layout is different.
+
+VALIDATION:
+- All PHP source files passed `php -l`.
+- All JavaScript files passed `node --check`.
+- PHPUnit could not be executed in this repair environment because its PHP runtime lacks DOM, mbstring, and xmlwriter extensions, and this environment does not have mysqli enabled.
+- Run the existing PHPUnit suite on your XAMPP PHP installation after confirming required extensions are enabled.
+
+This patch was statically validated; it has not been live-tested against your local XAMPP database/browser.

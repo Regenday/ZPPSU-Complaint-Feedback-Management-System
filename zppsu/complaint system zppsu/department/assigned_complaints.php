@@ -127,7 +127,7 @@ $departmentOpenCount = (int)mysqli_fetch_row(mysqli_query($db, "SELECT COUNT(*) 
         <div class="department-chat-conversation">
             <span>Conversation</span>
             <div class="department-chat-messages" id="departmentChatMessages"></div>
-            <form class="department-chat-form" id="departmentChatForm">
+            <form class="department-chat-form" id="departmentChatForm"><?php echo csrf_field(); ?>
                 <input type="hidden" name="complaint_id" id="departmentChatComplaintId">
                 <textarea name="message" id="departmentChatText" maxlength="2000" placeholder="Respond to the student..." required></textarea>
                 <button type="submit" id="departmentChatSubmit">Send response</button>

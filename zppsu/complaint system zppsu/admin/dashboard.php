@@ -3,24 +3,54 @@ session_start();
 require_once '../db.php';
 require_once '../auth.php';
 require_once '../feedback_helper.php';
+require_once '../notification_helper.php';
 require_login('admin');
 ensureFeedbackSchema($db);
 
 $complaintMessage = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_complaint_status'])) {
+    require_valid_csrf();
     $complaintId = (int)($_POST['complaint_id'] ?? 0);
     $allowedStatuses = ['Pending', 'Under Review', 'In Progress', 'Resolved', 'Rejected'];
     $status = $_POST['status'] ?? '';
 
     if ($complaintId > 0 && in_array($status, $allowedStatuses, true)) {
-        $statement = mysqli_prepare($db, "UPDATE complaints SET status = ? WHERE id = ?");
-        mysqli_stmt_bind_param($statement, "si", $status, $complaintId);
-        if (mysqli_stmt_execute($statement)) {
+        mysqli_begin_transaction($db);
+        try {
+            $find = mysqli_prepare($db, 'SELECT status, user_id, reference_number FROM complaints WHERE id = ? LIMIT 1 FOR UPDATE');
+            if (!$find) throw new RuntimeException('Unable to find the complaint.');
+            mysqli_stmt_bind_param($find, 'i', $complaintId);
+            if (!mysqli_stmt_execute($find)) throw new RuntimeException('Unable to load the complaint.');
+            $current = mysqli_fetch_assoc(mysqli_stmt_get_result($find));
+            mysqli_stmt_close($find);
+            if (!$current) throw new RuntimeException('The complaint no longer exists.');
+
+            $oldStatus = (string)$current['status'];
+            if ($oldStatus !== $status) {
+                $update = mysqli_prepare($db, 'UPDATE complaints SET status = ? WHERE id = ?');
+                if (!$update) throw new RuntimeException('Unable to prepare the status update.');
+                mysqli_stmt_bind_param($update, 'si', $status, $complaintId);
+                if (!mysqli_stmt_execute($update)) throw new RuntimeException('Unable to update the complaint status.');
+                mysqli_stmt_close($update);
+
+                $history = mysqli_prepare($db, 'INSERT INTO complaint_updates (complaint_id, user_id, old_status, new_status, remarks) VALUES (?, ?, ?, ?, ?)');
+                if (!$history) throw new RuntimeException('Unable to prepare complaint history.');
+                $adminId = (int)$_SESSION['user_id'];
+                $remarks = 'Status updated by admin from dashboard';
+                mysqli_stmt_bind_param($history, 'iisss', $complaintId, $adminId, $oldStatus, $status, $remarks);
+                if (!mysqli_stmt_execute($history)) throw new RuntimeException('Unable to save complaint history.');
+                mysqli_stmt_close($history);
+            }
+            mysqli_commit($db);
+            if ($oldStatus !== $status) {
+                createNotification($db, (int)$current['user_id'], 'Complaint status updated', 'Your complaint ' . $current['reference_number'] . ' is now ' . $status . '.', 'Complaint Update');
+            }
             $complaintMessage = 'Complaint status updated successfully.';
-        } else {
-            $complaintMessage = 'Unable to update the complaint status.';
+        } catch (Throwable $error) {
+            mysqli_rollback($db);
+            error_log('Dashboard complaint status update failed: ' . $error->getMessage());
+            $complaintMessage = 'Unable to update the complaint status. Please try again.';
         }
-        mysqli_stmt_close($statement);
     } else {
         $complaintMessage = 'Invalid complaint status selection.';
     }
@@ -306,7 +336,7 @@ function statusClass($status) {
                                 <td><?php echo h($c['department_name'] ?: 'Unassigned'); ?></td>
                                 <td><?php echo date('M j, Y', strtotime($c['submitted_at'])); ?></td>
                                 <td>
-                                    <form class="complaint-status-form" method="post">
+                                    <form class="complaint-status-form" method="post"><?php echo csrf_field(); ?>
                                         <input type="hidden" name="complaint_id" value="<?php echo (int)$c['id']; ?>">
                                         <select class="complaint-status-select" name="status" aria-label="Complaint status">
                                             <?php foreach (['Pending', 'Under Review', 'In Progress', 'Resolved', 'Rejected'] as $statusOption): ?>

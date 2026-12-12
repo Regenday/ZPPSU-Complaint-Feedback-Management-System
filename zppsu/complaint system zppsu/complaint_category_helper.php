@@ -3,7 +3,7 @@
 function getComplaintCategories(mysqli $db): array
 {
     $categories = [];
-    $result = mysqli_query($db, 'SELECT id, category_name FROM complaint_categories ORDER BY category_name');
+    $result = mysqli_query($db, 'SELECT id, category_name FROM complaint_categories WHERE is_active = 1 ORDER BY category_name');
     if (!$result) {
         throw new RuntimeException('Unable to load complaint categories: ' . mysqli_error($db));
     }

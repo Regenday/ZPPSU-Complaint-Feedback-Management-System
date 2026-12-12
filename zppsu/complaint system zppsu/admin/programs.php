@@ -176,7 +176,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
-$programs = getStudentPrograms($db);
+$programs = getStudentPrograms($db, true);
 $colleges = getStudentColleges($db);
 function ph($value): string
 {
